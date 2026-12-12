@@ -1,4 +1,3 @@
-// src/user-admins/user-admins.controller.ts
 import { Controller, Get, Post, Body, Param, Delete, UseGuards } from '@nestjs/common';
 import { UserAdminsService } from './user-admins.service';
 import { CreateUserAdminDto } from './dto/create-user-admin.dto';
