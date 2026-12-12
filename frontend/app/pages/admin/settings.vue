@@ -1,27 +1,19 @@
 <template>
-  <div class="min-h-screen bg-slate-50 pb-12">
-    <!-- Top Header -->
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+  <div class="pb-12">
+    <main v-if="shop" class="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
+      <!-- หัวข้อหน้าและลิงก์หน้าร้านลูกค้า -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
         <div>
           <h1 class="text-lg sm:text-xl font-bold text-slate-800">ตกแต่งและตั้งค่าร้านค้า</h1>
-          <p class="text-xs text-slate-500">
+          <p class="text-xs text-slate-500 mt-0.5">
             ลิงก์หน้าร้านลูกค้า:
             <a :href="`/${shop?.url}`" target="_blank" class="text-emerald-600 font-semibold hover:underline">
               http://localhost:3000/{{ shop?.url }}
             </a>
           </p>
         </div>
-        <button
-          @click="logout"
-          class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer"
-        >
-          ออกจากระบบ
-        </button>
       </div>
-    </header>
 
-    <main v-if="shop" class="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <!-- ฝั่งซ้าย: ฟอร์มตั้งค่า (7 คอลัมน์) -->
         <form @submit.prevent="saveSettings" class="lg:col-span-7 space-y-6">
@@ -194,12 +186,16 @@
 </template>
 
 <script setup lang="ts">
-definePageMeta({ middleware: 'shop-admin-auth' })
+import Swal from 'sweetalert2'
+
+definePageMeta({
+  layout: 'admin',
+  middleware: 'shop-admin-auth',
+})
 
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase || 'http://localhost:5000'
 const token = useCookie('shop_admin_token')
-const router = useRouter()
 
 const shop = ref<any>(null)
 const saving = ref(false)
@@ -210,14 +206,13 @@ const presetColors = ['#059669', '#2563eb', '#7c3aed', '#db2777', '#d97706', '#0
 
 const fetchMyShop = async () => {
   shop.value = await $fetch(`${apiBase}/admin/my-shop`, {
-    headers: { Authorization: `Bearer ${token.value}` }
+    headers: { Authorization: `Bearer ${token.value}` },
   })
   if (!shop.value.theme_color) shop.value.theme_color = '#059669'
 }
 
 onMounted(fetchMyShop)
 
-// อัปโหลดไฟล์รูปผ่าน Backend Endpoint (POST /admin/my-shop/upload)
 const handleFileUpload = async (event: Event, type: 'logo' | 'banner') => {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
@@ -233,13 +228,27 @@ const handleFileUpload = async (event: Event, type: 'logo' | 'banner') => {
     const res: any = await $fetch(`${apiBase}/admin/my-shop/upload`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token.value}` },
-      body: formData
+      body: formData,
     })
 
     if (type === 'logo') shop.value.logo_url = res.url
     else shop.value.banner_url = res.url
+
+    Swal.fire({
+      toast: true,
+      position: 'top-end',
+      icon: 'success',
+      title: 'อัปโหลดรูปภาพเรียบร้อย (อย่าลืมกดบันทึก)',
+      showConfirmButton: false,
+      timer: 2500,
+    })
   } catch (err: any) {
-    alert(err?.data?.message || 'อัปโหลดรูปภาพไม่สำเร็จ')
+    Swal.fire({
+      icon: 'error',
+      title: 'อัปโหลดรูปภาพไม่สำเร็จ',
+      text: err?.data?.message || 'กรุณาตรวจสอบขนาดหรือประเภทไฟล์อีกครั้ง',
+      confirmButtonColor: '#059669',
+    })
   } finally {
     uploadingLogo.value = false
     uploadingBanner.value = false
@@ -262,19 +271,26 @@ const saveSettings = async () => {
         logo_url: shop.value.logo_url,
         banner_url: shop.value.banner_url,
         theme_color: shop.value.theme_color,
-      }
+      },
     })
-    alert('บันทึกการตกแต่งร้านเรียบร้อยแล้ว')
+
+    await Swal.fire({
+      icon: 'success',
+      title: 'บันทึกข้อมูลสำเร็จ!',
+      text: 'อัปเดตการตกแต่งร้านค้าเรียบร้อยแล้ว',
+      timer: 1800,
+      showConfirmButton: false,
+    })
     await fetchMyShop()
   } catch (err: any) {
-    alert(err?.data?.message || 'บันทึกไม่สำเร็จ')
+    Swal.fire({
+      icon: 'error',
+      title: 'บันทึกไม่สำเร็จ',
+      text: err?.data?.message || 'เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์',
+      confirmButtonColor: '#059669',
+    })
   } finally {
     saving.value = false
   }
-}
-
-const logout = () => {
-  token.value = null
-  router.push('/admin/login')
 }
 </script>
