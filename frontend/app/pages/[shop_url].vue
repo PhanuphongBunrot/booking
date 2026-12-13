@@ -492,8 +492,6 @@ const config = useRuntimeConfig()
 const apiBase = config.public.apiBase || 'http://localhost:5000'
 const shopUrl = route.params.shop_url as string
 
-const LIFF_ID = '2013158328-YGzvEMHT'
-
 const ngrokHeaders = {
   'ngrok-skip-browser-warning': 'true',
 }
@@ -503,9 +501,17 @@ const { data: shop, pending, error, refresh } = await useFetch<any>(
   { headers: ngrokHeaders }
 )
 
+// ดึง LIFF_ID ของร้านค้านี้จากฐานข้อมูล (ของใครของมัน)
+const activeLiffId = computed(() => (shop.value?.liff_id || '').trim())
+
+// แยก key ใน localStorage ตามร้านค้า เพื่อไม่ให้ line_user_id ปนกันระหว่างร้าน
+const lineUserIdStorageKey = `line_user_id_${shopUrl}`
+const lineNameStorageKey = `line_display_name_${shopUrl}`
+
 const today = new Date().toISOString().split('T')[0]
 const lineDisplayName = ref('')
 let liffInitPromise: Promise<void> | null = null
+let initializedLiffId = ''
 
 // State สำหรับ Modal จองคิว
 const isBookingOpen = ref(false)
@@ -524,19 +530,25 @@ const bookingForm = reactive({
   line_user_id: '',
 })
 
-// ซิงก์โปรไฟล์ LINE เบื้องหลังแบบไม่บล็อก UI และไม่แสดงปุ่ม Login
+// ซิงก์โปรไฟล์ LINE ตาม liff_id ของร้านค้านี้
 const ensureLiffSynced = () => {
-  if (liffInitPromise) return liffInitPromise
+  const currentLiffId = activeLiffId.value
+  if (!currentLiffId) return Promise.resolve()
 
+  if (liffInitPromise && initializedLiffId === currentLiffId) {
+    return liffInitPromise
+  }
+
+  initializedLiffId = currentLiffId
   liffInitPromise = (async () => {
     try {
-      await liff.init({ liffId: LIFF_ID })
+      await liff.init({ liffId: currentLiffId })
       if (liff.isLoggedIn()) {
         const profile = await liff.getProfile()
         bookingForm.line_user_id = profile.userId
         lineDisplayName.value = profile.displayName
-        localStorage.setItem('line_user_id', profile.userId)
-        localStorage.setItem('line_display_name', profile.displayName)
+        localStorage.setItem(lineUserIdStorageKey, profile.userId)
+        localStorage.setItem(lineNameStorageKey, profile.displayName)
         if (!bookingForm.first_name) {
           bookingForm.first_name = profile.displayName
         }
@@ -550,9 +562,18 @@ const ensureLiffSynced = () => {
 }
 
 onMounted(() => {
-  bookingForm.line_user_id = localStorage.getItem('line_user_id') || ''
-  lineDisplayName.value = localStorage.getItem('line_display_name') || ''
-  ensureLiffSynced()
+  bookingForm.line_user_id = localStorage.getItem(lineUserIdStorageKey) || ''
+  lineDisplayName.value = localStorage.getItem(lineNameStorageKey) || ''
+
+  watch(
+    activeLiffId,
+    (newLiffId) => {
+      if (newLiffId) {
+        ensureLiffSynced()
+      }
+    },
+    { immediate: true }
+  )
 })
 
 const selectedServiceObj = computed(() =>
@@ -590,7 +611,7 @@ const openBookingModal = async (serviceId?: number) => {
   bookingForm.first_name = localStorage.getItem('customer_name') || lineDisplayName.value || ''
   bookingForm.phone = localStorage.getItem('customer_phone') || ''
   if (!bookingForm.line_user_id) {
-    bookingForm.line_user_id = localStorage.getItem('line_user_id') || ''
+    bookingForm.line_user_id = localStorage.getItem(lineUserIdStorageKey) || ''
   }
   isBookingOpen.value = true
   if (bookingForm.service_id) await fetchPublicSlots()
@@ -645,7 +666,7 @@ const submitOnlineBooking = async () => {
     localStorage.setItem('customer_name', bookingForm.first_name)
     localStorage.setItem('customer_phone', bookingForm.phone)
     if (bookingForm.line_user_id) {
-      localStorage.setItem('line_user_id', bookingForm.line_user_id)
+      localStorage.setItem(lineUserIdStorageKey, bookingForm.line_user_id)
     }
     isBookingOpen.value = false
     await refresh()
@@ -665,7 +686,7 @@ const submitOnlineBooking = async () => {
       confirmButtonText: 'ตกลง',
     })
 
-    if (liff.isInClient()) {
+    if (activeLiffId.value && liff.isInClient()) {
       liff.closeWindow()
     }
   } catch (err: any) {
@@ -710,14 +731,11 @@ const openCustomerPortal = async () => {
   isPortalOpen.value = true
   loadingPortal.value = true
 
-  // รอให้ LIFF ซิงก์เสร็จก่อน เพื่อให้ได้ line_user_id ที่ชัวร์ที่สุด
   await ensureLiffSynced()
 
-  // 1. ถ้ามี line_user_id ให้ดึงข้อมูลด้วย line_user_id ทันที (ไม่ต้องกรอกเบอร์)
   if (bookingForm.line_user_id) {
     await searchByLineId()
   } else if (portalPhone.value) {
-    // 2. ถ้าไม่มี line_user_id แต่เคยกรอกเบอร์ไว้ ให้ค้นหาจากเบอร์เดิม
     await searchByPhone()
   } else {
     loadingPortal.value = false
@@ -742,7 +760,6 @@ const searchByLineId = async () => {
       localStorage.setItem('customer_phone', res.customer.phone)
     }
   } catch {
-    // หาด้วย line_user_id ไม่เจอ -> เปิดช่องให้กรอกเบอร์โทรศัพท์ค้นหาแทน
     portalData.value = null
     linePortalNotFound.value = true
   } finally {

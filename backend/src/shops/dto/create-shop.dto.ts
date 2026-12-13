@@ -40,6 +40,10 @@ export class CreateShopDto {
   line_id?: string;
 
   @IsString()
+  @IsOptional()
+  liff_id?: string;
+
+  @IsString()
   @IsNotEmpty()
   url: string;
 

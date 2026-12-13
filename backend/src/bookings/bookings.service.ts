@@ -184,179 +184,213 @@ export class BookingsService {
       coupon_code?: string;
     },
   ) {
-
-     console.log('createBooking payload:', payload);
+    console.log('createBooking payload:', payload);
     const cleanPhone = (payload.phone || '').trim();
     if (!cleanPhone || !payload.first_name?.trim()) {
       throw new BadRequestException('กรุณากรอกชื่อและเบอร์โทรศัพท์ลูกค้า');
     }
 
-    return this.dataSource.transaction(async (manager) => {
-      const shop = await manager.findOneBy(Shop, { id: shopId });
-      if (!shop) throw new NotFoundException('ไม่พบร้านค้า');
+    const { fullBooking, shop } = await this.dataSource.transaction(
+      async (manager) => {
+        const shop = await manager.findOneBy(Shop, { id: shopId });
+        if (!shop) throw new NotFoundException('ไม่พบร้านค้า');
 
-      const service = await manager.findOneBy(Service, {
-        id: Number(payload.service_id),
-        shop_id: shopId,
-      });
-      if (!service) throw new NotFoundException('ไม่พบบริการที่เลือก');
-
-      const duration = Number(service.duration_minutes) || 60;
-      const startMins = this.timeToMinutes(payload.start_time);
-      const endMins = startMins + duration;
-      const endTimeStr = this.minutesToTime(endMins);
-
-      const openMins = this.timeToMinutes(shop.open_time || '09:00');
-      const closeMins = this.timeToMinutes(shop.close_time || '20:00');
-
-      if (startMins < openMins || endMins > closeMins) {
-        throw new BadRequestException(
-          `เวลาจองอยู่นอกเวลาทำการ (${shop.open_time} - ${shop.close_time} น.)`,
-        );
-      }
-
-      let candidateStaffs: Staff[] = [];
-      if (payload.staff_id) {
-        const st = await manager.findOne(Staff, {
-          where: { id: Number(payload.staff_id), shop_id: shopId },
-          lock: { mode: 'pessimistic_write' },
-        });
-        if (!st) throw new NotFoundException('ไม่พบพนักงานที่เลือก');
-        candidateStaffs = [st];
-      } else {
-        candidateStaffs = await manager.find(Staff, {
-          where: { shop_id: shopId },
-          order: { id: 'ASC' },
-          lock: { mode: 'pessimistic_write' },
-        });
-      }
-
-      if (!candidateStaffs.length) {
-        throw new BadRequestException('ร้านยังไม่มีพนักงานเปิดรับคิว');
-      }
-
-      const holidays = await manager.find(StaffHoliday, {
-        where: { shop_id: shopId, holiday_date: payload.booking_date },
-      });
-      const holidayStaffIds = new Set(holidays.map((h) => h.staff_id));
-
-      const sameDayBookings = await manager.find(Booking, {
-        where: {
+        const service = await manager.findOneBy(Service, {
+          id: Number(payload.service_id),
           shop_id: shopId,
-          booking_date: payload.booking_date,
-          status: Not('ยกเลิก'),
-        },
-      });
+        });
+        if (!service) throw new NotFoundException('ไม่พบบริการที่เลือก');
 
-      let selectedStaff: Staff | null = null;
-      for (const st of candidateStaffs) {
-        if (holidayStaffIds.has(st.id)) continue;
+        const duration = Number(service.duration_minutes) || 60;
+        const startMins = this.timeToMinutes(payload.start_time);
+        const endMins = startMins + duration;
+        const endTimeStr = this.minutesToTime(endMins);
 
-        const isOverlap = sameDayBookings
-          .filter((b) => b.staff_id === st.id)
-          .some((b) => {
-            const bStart = this.timeToMinutes(b.start_time);
-            const bEnd = this.timeToMinutes(b.end_time);
-            return startMins < bEnd && endMins > bStart;
+        const openMins = this.timeToMinutes(shop.open_time || '09:00');
+        const closeMins = this.timeToMinutes(shop.close_time || '20:00');
+
+        if (startMins < openMins || endMins > closeMins) {
+          throw new BadRequestException(
+            `เวลาจองอยู่นอกเวลาทำการ (${shop.open_time} - ${shop.close_time} น.)`,
+          );
+        }
+
+        let candidateStaffs: Staff[] = [];
+        if (payload.staff_id) {
+          const st = await manager.findOne(Staff, {
+            where: { id: Number(payload.staff_id), shop_id: shopId },
+            lock: { mode: 'pessimistic_write' },
+          });
+          if (!st) throw new NotFoundException('ไม่พบพนักงานที่เลือก');
+          candidateStaffs = [st];
+        } else {
+          candidateStaffs = await manager.find(Staff, {
+            where: { shop_id: shopId },
+            order: { id: 'ASC' },
+            lock: { mode: 'pessimistic_write' },
+          });
+        }
+
+        if (!candidateStaffs.length) {
+          throw new BadRequestException('ร้านยังไม่มีพนักงานเปิดรับคิว');
+        }
+
+        const holidays = await manager.find(StaffHoliday, {
+          where: { shop_id: shopId, holiday_date: payload.booking_date },
+        });
+        const holidayStaffIds = new Set(holidays.map((h) => h.staff_id));
+
+        const sameDayBookings = await manager.find(Booking, {
+          where: {
+            shop_id: shopId,
+            booking_date: payload.booking_date,
+            status: Not('ยกเลิก'),
+          },
+        });
+
+        let selectedStaff: Staff | null = null;
+        for (const st of candidateStaffs) {
+          if (holidayStaffIds.has(st.id)) continue;
+
+          const isOverlap = sameDayBookings
+            .filter((b) => b.staff_id === st.id)
+            .some((b) => {
+              const bStart = this.timeToMinutes(b.start_time);
+              const bEnd = this.timeToMinutes(b.end_time);
+              return startMins < bEnd && endMins > bStart;
+            });
+
+          if (!isOverlap) {
+            selectedStaff = st;
+            break;
+          }
+        }
+
+        if (!selectedStaff) {
+          throw new BadRequestException(
+            payload.staff_id
+              ? 'ขออภัย ช่าง/พนักงานที่เลือกไม่ว่างในช่วงเวลานี้ (มีคิวอื่นจองแล้วหรือเป็นวันหยุด)'
+              : 'ขออภัย ไม่มีพนักงานว่างในช่วงเวลานี้แล้ว กรุณาเลือกเวลาอื่น',
+          );
+        }
+
+        let customer = await manager.findOneBy(Customer, {
+          shop_id: shopId,
+          phone: cleanPhone,
+        });
+
+        if (!customer) {
+          customer = manager.create(Customer, {
+            shop_id: shopId,
+            first_name: payload.first_name.trim(),
+            last_name: (payload.last_name || '').trim(),
+            phone: cleanPhone,
+            line_user_id: payload.line_user_id || null,
+            points: 0,
+          });
+        } else {
+          customer.first_name = payload.first_name.trim();
+          if (payload.last_name !== undefined)
+            customer.last_name = payload.last_name.trim();
+          if (payload.line_user_id) customer.line_user_id = payload.line_user_id;
+        }
+        customer = await manager.save(Customer, customer);
+
+        const originalPrice = Number(service.price) || 0;
+        let discountAmount = 0;
+        let appliedCoupon: Coupon | null = null;
+
+        if (payload.coupon_code && payload.coupon_code.trim()) {
+          const cleanCode = payload.coupon_code.trim().toUpperCase();
+          const coupon = await manager.findOne(Coupon, {
+            where: { shop_id: shopId, code: cleanCode },
+            lock: { mode: 'pessimistic_write' },
           });
 
-        if (!isOverlap) {
-          selectedStaff = st;
-          break;
+          if (!coupon || !coupon.is_active) {
+            throw new BadRequestException(
+              `ไม่พบโค้ดส่วนลด "${cleanCode}" หรือปิดใช้งานแล้ว`,
+            );
+          }
+
+          const now = new Date();
+          const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const exp = String(coupon.expired_at || '').split('T')[0];
+
+          if (exp && exp < today) {
+            throw new BadRequestException(`คูปอง "${cleanCode}" หมดอายุแล้ว`);
+          }
+          if (Number(coupon.used_count) >= Number(coupon.usage_limit)) {
+            throw new BadRequestException(
+              `คูปอง "${cleanCode}" ถูกใช้ครบจำนวนสิทธิ์แล้ว`,
+            );
+          }
+
+          if (coupon.discount_type === 'percent') {
+            discountAmount = Math.round(
+              (originalPrice * Number(coupon.discount_value)) / 100,
+            );
+          } else {
+            discountAmount = Number(coupon.discount_value);
+          }
+          if (discountAmount > originalPrice) discountAmount = originalPrice;
+
+          coupon.used_count = Number(coupon.used_count) + 1;
+          appliedCoupon = await manager.save(Coupon, coupon);
         }
-      }
 
-      if (!selectedStaff) {
-        throw new BadRequestException(
-          payload.staff_id
-            ? 'ขออภัย ช่าง/พนักงานที่เลือกไม่ว่างในช่วงเวลานี้ (มีคิวอื่นจองแล้วหรือเป็นวันหยุด)'
-            : 'ขออภัย ไม่มีพนักงานว่างในช่วงเวลานี้แล้ว กรุณาเลือกเวลาอื่น',
-        );
-      }
+        const netPrice = Math.max(0, originalPrice - discountAmount);
 
-      let customer = await manager.findOneBy(Customer, {
-        shop_id: shopId,
-        phone: cleanPhone,
-      });
-
-      if (!customer) {
-        customer = manager.create(Customer, {
+        const booking = manager.create(Booking, {
           shop_id: shopId,
-          first_name: payload.first_name.trim(),
-          last_name: (payload.last_name || '').trim(),
-          phone: cleanPhone,
-          line_user_id: payload.line_user_id || null,
-          points: 0,
-        });
-      } else {
-        customer.first_name = payload.first_name.trim();
-        if (payload.last_name !== undefined) customer.last_name = payload.last_name.trim();
-        if (payload.line_user_id) customer.line_user_id = payload.line_user_id;
-      }
-      customer = await manager.save(Customer, customer);
-
-      const originalPrice = Number(service.price) || 0;
-      let discountAmount = 0;
-      let appliedCoupon: Coupon | null = null;
-
-      if (payload.coupon_code && payload.coupon_code.trim()) {
-        const cleanCode = payload.coupon_code.trim().toUpperCase();
-        const coupon = await manager.findOne(Coupon, {
-          where: { shop_id: shopId, code: cleanCode },
-          lock: { mode: 'pessimistic_write' },
+          service_id: service.id,
+          staff_id: selectedStaff.id,
+          customer_id: customer.id,
+          coupon_id: appliedCoupon ? appliedCoupon.id : null,
+          booking_date: payload.booking_date,
+          start_time: payload.start_time,
+          end_time: endTimeStr,
+          booking_type: payload.booking_type || 'Online',
+          status: 'รอรับบริการ',
+          discount_amount: discountAmount,
+          net_price: netPrice,
+          points_awarded: false,
         });
 
-        if (!coupon || !coupon.is_active) {
-          throw new BadRequestException(`ไม่พบโค้ดส่วนลด "${cleanCode}" หรือปิดใช้งานแล้ว`);
-        }
+        const saved = await manager.save(Booking, booking);
+        const fullBooking = await manager.findOne(Booking, {
+          where: { id: saved.id },
+          relations: { service: true, staff: true, customer: true, coupon: true },
+        });
 
-        const now = new Date();
-        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        const exp = String(coupon.expired_at || '').split('T')[0];
+        return { fullBooking, shop };
+      },
+    );
 
-        if (exp && exp < today) {
-          throw new BadRequestException(`คูปอง "${cleanCode}" หมดอายุแล้ว`);
-        }
-        if (Number(coupon.used_count) >= Number(coupon.usage_limit)) {
-          throw new BadRequestException(`คูปอง "${cleanCode}" ถูกใช้ครบจำนวนสิทธิ์แล้ว`);
-        }
+    // ส่งข้อความยืนยันเข้าแชท LINE ของลูกค้าทันทีหลัง Transaction บันทึกสำเร็จ
+    const accessToken = (shop as any)?.line_channel_access_token;
+    const lineUserId = fullBooking?.customer?.line_user_id;
 
-        if (coupon.discount_type === 'percent') {
-          discountAmount = Math.round((originalPrice * Number(coupon.discount_value)) / 100);
-        } else {
-          discountAmount = Number(coupon.discount_value);
-        }
-        if (discountAmount > originalPrice) discountAmount = originalPrice;
+    if (lineUserId && accessToken) {
+      const msg = [
+        `✅ จองคิวสำเร็จเรียบร้อย!`,
+        `ร้าน: ${shop.name}`,
+        `บริการ: ${fullBooking.service?.name}`,
+        `วันที่: ${fullBooking.booking_date}`,
+        `เวลา: ${fullBooking.start_time} - ${fullBooking.end_time} น.`,
+        `ช่างผู้ให้บริการ: ${fullBooking.staff?.name}`,
+        `ยอดชำระหน้าร้าน: ฿${Number(fullBooking.net_price).toLocaleString()}`,
+        ``,
+        `ขอบคุณที่ใช้บริการครับ 🙏`,
+      ].join('\n');
 
-        coupon.used_count = Number(coupon.used_count) + 1;
-        appliedCoupon = await manager.save(Coupon, coupon);
-      }
+      await this.sendLinePushMessage(accessToken, lineUserId, msg);
+    }
 
-      const netPrice = Math.max(0, originalPrice - discountAmount);
-
-      const booking = manager.create(Booking, {
-        shop_id: shopId,
-        service_id: service.id,
-        staff_id: selectedStaff.id,
-        customer_id: customer.id,
-        coupon_id: appliedCoupon ? appliedCoupon.id : null,
-        booking_date: payload.booking_date,
-        start_time: payload.start_time,
-        end_time: endTimeStr,
-        booking_type: payload.booking_type || 'Online',
-        status: 'รอรับบริการ',
-        discount_amount: discountAmount,
-        net_price: netPrice,
-        points_awarded: false,
-      });
-
-      const saved = await manager.save(Booking, booking);
-      return manager.findOne(Booking, {
-        where: { id: saved.id },
-        relations: { service: true, staff: true, customer: true, coupon: true },
-      });
-    });
+    return fullBooking;
   }
+
+ 
 
   // 4. อัปเดตสถานะคิว (ถ้าเปลี่ยนเป็น 'เสร็จสิ้น' จะแจกแต้มให้ลูกค้าอัตโนมัติ)
   async updateStatus(shopId: number, bookingId: number, status: string) {

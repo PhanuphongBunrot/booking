@@ -11,7 +11,7 @@
           </div>
           <div>
             <h1 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">จัดการร้านค้า (Super Admin)</h1>
-            <p class="text-xs text-slate-500 hidden sm:block">เปิดร้านค้า ตั้งค่า LINE OA และออกบัญชี Admin ประจำร้าน</p>
+            <p class="text-xs text-slate-500 hidden sm:block">เปิดร้านค้า ตั้งค่า LINE OA / LIFF และออกบัญชี Admin ประจำร้าน</p>
           </div>
         </div>
 
@@ -95,7 +95,7 @@
                 <th class="py-3.5 px-4 font-semibold">ประเภทบริการ</th>
                 <th class="py-3.5 px-4 font-semibold">ลิงก์หน้าร้าน</th>
                 <th class="py-3.5 px-4 font-semibold">เวลาเปิด - ปิด</th>
-                <th class="py-3.5 px-4 font-semibold">สถานะ LINE API</th>
+                <th class="py-3.5 px-4 font-semibold">สถานะ LINE / LIFF</th>
                 <th class="py-3.5 px-4 font-semibold text-right">จัดการ</th>
               </tr>
             </thead>
@@ -133,17 +133,26 @@
                 </td>
                 <td class="py-4 px-4 text-slate-600 text-xs font-medium">{{ shop.open_time }} - {{ shop.close_time }}</td>
                 <td class="py-4 px-4">
-                  <span
-                    v-if="shop.line_channel_access_token && shop.line_channel_secret"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 text-emerald-700 rounded-full text-xs font-medium border border-emerald-200/60"
-                  >
-                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                    เชื่อมต่อแล้ว
-                  </span>
-                  <span v-else class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 text-amber-700 rounded-full text-xs font-medium border border-amber-200/60">
-                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-                    ยังไม่ตั้งค่า
-                  </span>
+                  <div class="flex flex-col items-start gap-1">
+                    <span
+                      v-if="shop.line_channel_access_token && shop.line_channel_secret"
+                      class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-50 text-emerald-700 rounded-full text-xs font-medium border border-emerald-200/60"
+                    >
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                      Messaging API พร้อมใช้
+                    </span>
+                    <span v-else class="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-50 text-amber-700 rounded-full text-xs font-medium border border-amber-200/60">
+                      <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                      ยังไม่ตั้งค่า API
+                    </span>
+
+                    <span
+                      v-if="shop.liff_id"
+                      class="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded"
+                    >
+                      LIFF: {{ shop.liff_id }}
+                    </span>
+                  </div>
                 </td>
                 <td class="py-4 px-4 text-right">
                   <div class="inline-flex items-center gap-1.5">
@@ -220,6 +229,10 @@
             <div>
               <span class="text-slate-400 block">เวลาทำการ</span>
               <span class="text-slate-700 font-medium">{{ shop.open_time }} - {{ shop.close_time }}</span>
+            </div>
+            <div v-if="shop.liff_id" class="col-span-2">
+              <span class="text-slate-400 block">LIFF ID</span>
+              <span class="font-mono text-slate-700 text-[11px]">{{ shop.liff_id }}</span>
             </div>
           </div>
 
@@ -302,8 +315,12 @@
           </div>
 
           <div class="pt-2 border-t border-slate-100">
-            <p class="font-semibold text-slate-700 mb-3">ตั้งค่าการเชื่อมต่อ LINE OA (ใส่ทีหลังได้)</p>
+            <p class="font-semibold text-slate-700 mb-3">ตั้งค่าการเชื่อมต่อ LINE OA & LIFF (ใส่ทีหลังได้)</p>
             <div class="space-y-3">
+              <div>
+                <label class="block font-medium text-slate-600 text-xs mb-1">LINE LIFF ID (สำหรับดึง User ID อัตโนมัติ)</label>
+                <input v-model="form.liff_id" class="w-full border border-slate-200 rounded-xl p-2.5 font-mono text-xs outline-none focus:border-blue-500" placeholder="เช่น 2013158328-YGzvEMHT" />
+              </div>
               <div>
                 <label class="block font-medium text-slate-600 text-xs mb-1">LINE Channel Access Token</label>
                 <textarea v-model="form.line_channel_access_token" rows="2" class="w-full border border-slate-200 rounded-xl p-2.5 font-mono text-xs outline-none focus:border-blue-500"></textarea>
@@ -415,6 +432,7 @@ const form = reactive({
   name: '',
   service_type: '',
   line_id: '',
+  liff_id: '',
   url: '',
   line_channel_access_token: '',
   line_channel_secret: '',
@@ -426,7 +444,17 @@ const openModal = (shop: any = null) => {
   if (shop) {
     isEditing.value = true
     editingId.value = shop.id
-    Object.assign(form, shop)
+    Object.assign(form, {
+      name: shop.name || '',
+      service_type: shop.service_type || '',
+      line_id: shop.line_id || '',
+      liff_id: shop.liff_id || '',
+      url: shop.url || '',
+      line_channel_access_token: shop.line_channel_access_token || '',
+      line_channel_secret: shop.line_channel_secret || '',
+      open_time: shop.open_time || '09:00',
+      close_time: shop.close_time || '20:00'
+    })
   } else {
     isEditing.value = false
     editingId.value = null
@@ -434,6 +462,7 @@ const openModal = (shop: any = null) => {
       name: '',
       service_type: '',
       line_id: '',
+      liff_id: '',
       url: '',
       line_channel_access_token: '',
       line_channel_secret: '',
@@ -450,7 +479,14 @@ const saveShop = async () => {
     : `${apiBase}/super-admin/shops`
   const method = isEditing.value ? 'PATCH' : 'POST'
 
-  await $fetch(url, { method, body: form, headers: authHeaders.value })
+  const payload = {
+    ...form,
+    liff_id: form.liff_id?.trim() || '',
+    line_channel_access_token: form.line_channel_access_token?.trim() || '',
+    line_channel_secret: form.line_channel_secret?.trim() || ''
+  }
+
+  await $fetch(url, { method, body: payload, headers: authHeaders.value })
   isModalOpen.value = false
   await refresh()
 }

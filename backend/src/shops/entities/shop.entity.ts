@@ -55,6 +55,9 @@ export class Shop {
   @Column({ type: 'varchar', length: 10 })
   close_time: string; // เวลาปิดร้าน (เช่น "20:00")
 
+  @Column({ nullable: true })
+liff_id: string;
+
   @CreateDateColumn()
   created_at: Date;
 
