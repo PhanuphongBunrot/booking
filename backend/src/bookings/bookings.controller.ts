@@ -66,20 +66,30 @@ export class BookingsController {
   }
 
   // ================= PUBLIC (CUSTOMER) ENDPOINTS =================
-  @Get('public/shops/:url/slots')
+@Get('public/shops/:url/slots')
   async getPublicSlots(
     @Param('url') url: string,
     @Query('date') date: string,
     @Query('service_id') serviceId: string,
     @Query('staff_id') staffId?: string,
   ) {
+    // 1. ดักค่าว่างหรือค่าที่ไม่ใช่ตัวเลขทันที ป้องกัน +serviceId กลายเป็น NaN
+    const parsedServiceId = Number(serviceId);
+    if (!serviceId || Number.isNaN(parsedServiceId) || !date) {
+      return [];
+    }
+
     const shop = await this.shopRepo.findOneBy({ url });
     if (!shop) throw new NotFoundException('ไม่พบร้านค้านี้');
+
+    const parsedStaffId =
+      staffId && !Number.isNaN(Number(staffId)) ? Number(staffId) : undefined;
+
     return this.bookingsService.getAvailableSlots(
       shop.id,
       date,
-      +serviceId,
-      staffId ? +staffId : undefined,
+      parsedServiceId,
+      parsedStaffId,
     );
   }
 
@@ -93,11 +103,18 @@ export class BookingsController {
     });
   }
 
-  @Get('public/shops/:url/customer')
-  async getCustomerInfo(@Param('url') url: string, @Query('phone') phone: string) {
+ @Get('public/shops/:url/customer')
+  async getCustomerInfo(
+    @Param('url') url: string,
+    @Query('phone') phone?: string,
+    @Query('line_user_id') lineUserId?: string,
+  ) {
     const shop = await this.shopRepo.findOneBy({ url });
     if (!shop) throw new NotFoundException('ไม่พบร้านค้านี้');
-    return this.bookingsService.getCustomerPortal(shop.id, phone);
+    return this.bookingsService.getCustomerPortal(shop.id, {
+      phone,
+      line_user_id: lineUserId,
+    });
   }
 
   @Post('public/shops/:url/redeem')

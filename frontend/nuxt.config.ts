@@ -5,7 +5,13 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     public: {
-      apiBase: 'http://localhost:5000'
+      // apiBase: 'http://localhost:5000'
+      apiBase: 'https://61b5-2407-b1c0-dc0-3585-ec0f-c2fa-98b-d5ba.ngrok-free.app'
     }
-  }
+  },
+  vite: {
+    server: {
+      allowedHosts: true, // อนุญาตให้เปิดผ่านลิงก์ ngrok ได้ทุกโดเมน
+    },
+  },
 })

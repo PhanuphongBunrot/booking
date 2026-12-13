@@ -68,7 +68,7 @@
             </p>
           </div>
 
-          <!-- เวลาเปิด-ปิด เบอร์โทร และ LINE -->
+          <!-- เวลาเปิด-ปิด เบอร์โทร และ LINE ของร้าน -->
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; font-size: 12px;">
             <div style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 9999px; background-color: #ecfdf5; color: #047857; font-weight: 600;">
               <span style="width: 7px; height: 7px; border-radius: 9999px; background-color: #10b981;"></span>
@@ -344,6 +344,7 @@
         </form>
       </div>
     </div>
+
     <!-- ========================================================= -->
     <!-- MODAL 2: เช็กสถานะคิวของฉัน / บัตรสะสมแต้ม / แลกโปรโมชั่น -->
     <!-- ========================================================= -->
@@ -355,117 +356,127 @@
         </div>
 
         <div class="p-5 space-y-4 text-sm overflow-y-auto">
-          <!-- ช่องค้นหาด้วยเบอร์โทร -->
-          <form @submit.prevent="searchCustomerPortal" class="flex gap-2">
-            <input
-              v-model="portalPhone"
-              required
-              placeholder="กรอกเบอร์โทรศัพท์ที่ใช้จองคิว..."
-              class="flex-1 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500"
-            />
-            <button
-              type="submit"
-              :disabled="loadingPortal"
-              :style="{ backgroundColor: shop?.theme_color || '#059669' }"
-              class="px-4 py-2.5 rounded-xl text-white font-semibold text-xs sm:text-sm cursor-pointer shrink-0"
-            >
-              {{ loadingPortal ? 'กำลังค้นหา...' : 'ค้นหา' }}
-            </button>
-          </form>
-
-          <!-- แสดงผลเมื่อพบข้อมูลลูกค้า -->
-          <div v-if="portalData" class="space-y-5">
-            <!-- การ์ดแต้มสะสม -->
-            <div
-              :style="{ backgroundColor: shop?.theme_color || '#059669' }"
-              class="rounded-2xl p-4 text-white flex items-center justify-between shadow-sm"
-            >
-              <div>
-                <p class="text-xs opacity-85">สมาชิก: {{ portalData.customer.first_name }} ({{ portalData.customer.phone }})</p>
-                <p class="text-2xl font-extrabold mt-1">{{ Number(portalData.customer.points).toLocaleString() }} แต้ม</p>
-              </div>
-              <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">บัตรสะสมแต้ม</span>
-            </div>
-
-            <!-- แลกโปรโมชั่นด้วยแต้ม -->
-            <div v-if="shop?.promotions?.length">
-              <p class="text-xs font-bold text-slate-700 mb-2">ใช้แต้มแลกโปรโมชั่น</p>
-              <div class="space-y-2">
-                <div
-                  v-for="promo in shop.promotions"
-                  :key="promo.id"
-                  class="flex items-center justify-between gap-3 p-3 rounded-xl bg-amber-50/80 border border-amber-200/80"
-                >
-                  <div class="min-w-0">
-                    <p class="font-bold text-slate-800 text-xs sm:text-sm truncate">{{ promo.name }}</p>
-                    <p class="text-[11px] text-amber-800">ใช้ {{ promo.points_required }} แต้ม</p>
-                  </div>
-                  <button
-                    type="button"
-                    @click="redeemPromo(promo)"
-                    :disabled="Number(portalData.customer.points) < Number(promo.points_required)"
-                    class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer disabled:opacity-40"
-                    :class="Number(portalData.customer.points) >= Number(promo.points_required)
-                      ? 'bg-amber-500 hover:bg-amber-600 text-white'
-                      : 'bg-slate-200 text-slate-500'"
-                  >
-                    {{ Number(portalData.customer.points) >= Number(promo.points_required) ? 'แลกสิทธิ์' : 'แต้มไม่พอ' }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- รายการคิวของฉัน -->
-            <div>
-              <p class="text-xs font-bold text-slate-700 mb-2">ประวัติการจองคิวของคุณ</p>
-              <div v-if="portalData.bookings?.length" class="space-y-2">
-                <div
-                  v-for="b in portalData.bookings"
-                  :key="b.id"
-                  class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2"
-                >
-                  <div>
-                    <p class="font-bold text-slate-800 text-xs sm:text-sm">{{ b.service?.name }}</p>
-                    <p class="text-[11px] text-slate-500 mt-0.5">
-                      {{ formatDate(b.booking_date) }} เวลา {{ b.start_time }} - {{ b.end_time }} น. • ช่าง {{ b.staff?.name }}
-                    </p>
-                  </div>
-                  <span
-                    class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0"
-                    :class="{
-                      'bg-amber-100 text-amber-800': b.status === 'รอรับบริการ',
-                      'bg-blue-100 text-blue-800': b.status === 'กำลังนวด',
-                      'bg-emerald-100 text-emerald-800': b.status === 'เสร็จสิ้น',
-                      'bg-rose-100 text-rose-700': b.status === 'ยกเลิก',
-                    }"
-                  >
-                    {{ b.status }}
-                  </span>
-                </div>
-              </div>
-              <p v-else class="text-xs text-slate-400">ยังไม่มีรายการจองคิว</p>
-            </div>
-
-            <!-- ประวัติได้รับ/ใช้แต้ม -->
-            <div v-if="portalData.histories?.length">
-              <p class="text-xs font-bold text-slate-700 mb-2">ประวัติคะแนนสะสม</p>
-              <div class="space-y-1.5 max-h-36 overflow-y-auto">
-                <div
-                  v-for="h in portalData.histories"
-                  :key="h.id"
-                  class="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-slate-50 border border-slate-100"
-                >
-                  <span class="text-slate-700 truncate pr-2">{{ h.note }}</span>
-                  <span
-                    class="font-bold shrink-0"
-                    :class="h.type === 'ได้รับ' ? 'text-emerald-600' : 'text-rose-600'"
-                  >
-                    {{ h.type === 'ได้รับ' ? `+${h.points}` : `-${h.points}` }} แต้ม
-                  </span>
-                </div>
-              </div>
-            </div>
+          <!-- กำลังโหลดข้อมูล -->
+          <div v-if="loadingPortal" class="text-center py-8 text-xs text-slate-500">
+            กำลังโหลดข้อมูลคิวและแต้มสะสมของคุณ...
           </div>
+
+          <template v-else>
+            <!-- แสดงช่องกรอกเบอร์โทร: เฉพาะตอนที่ "ไม่มี line_user_id" หรือ "ค้นหาด้วย line_user_id แล้วไม่เจอข้อมูล" -->
+            <form
+              v-if="!bookingForm.line_user_id || linePortalNotFound"
+              @submit.prevent="searchByPhone"
+              class="flex gap-2"
+            >
+              <input
+                v-model="portalPhone"
+                required
+                placeholder="กรอกเบอร์โทรศัพท์ที่ใช้จองคิว..."
+                class="flex-1 border border-slate-200 rounded-xl px-3.5 py-2.5 outline-none focus:border-emerald-500"
+              />
+              <button
+                type="submit"
+                :style="{ backgroundColor: shop?.theme_color || '#059669' }"
+                class="px-4 py-2.5 rounded-xl text-white font-semibold text-xs sm:text-sm cursor-pointer shrink-0"
+              >
+                ค้นหา
+              </button>
+            </form>
+
+            <!-- แสดงผลข้อมูลลูกค้า คิว และแต้มสะสม -->
+            <div v-if="portalData" class="space-y-5">
+              <!-- การ์ดแต้มสะสม -->
+              <div
+                :style="{ backgroundColor: shop?.theme_color || '#059669' }"
+                class="rounded-2xl p-4 text-white flex items-center justify-between shadow-sm"
+              >
+                <div>
+                  <p class="text-xs opacity-85">สมาชิก: {{ portalData.customer.first_name }} ({{ portalData.customer.phone }})</p>
+                  <p class="text-2xl font-extrabold mt-1">{{ Number(portalData.customer.points).toLocaleString() }} แต้ม</p>
+                </div>
+                <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">บัตรสะสมแต้ม</span>
+              </div>
+
+              <!-- แลกโปรโมชั่นด้วยแต้ม -->
+              <div v-if="shop?.promotions?.length">
+                <p class="text-xs font-bold text-slate-700 mb-2">ใช้แต้มแลกโปรโมชั่น</p>
+                <div class="space-y-2">
+                  <div
+                    v-for="promo in shop.promotions"
+                    :key="promo.id"
+                    class="flex items-center justify-between gap-3 p-3 rounded-xl bg-amber-50/80 border border-amber-200/80"
+                  >
+                    <div class="min-w-0">
+                      <p class="font-bold text-slate-800 text-xs sm:text-sm truncate">{{ promo.name }}</p>
+                      <p class="text-[11px] text-amber-800">ใช้ {{ promo.points_required }} แต้ม</p>
+                    </div>
+                    <button
+                      type="button"
+                      @click="redeemPromo(promo)"
+                      :disabled="Number(portalData.customer.points) < Number(promo.points_required)"
+                      class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer disabled:opacity-40"
+                      :class="Number(portalData.customer.points) >= Number(promo.points_required)
+                        ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                        : 'bg-slate-200 text-slate-500'"
+                    >
+                      {{ Number(portalData.customer.points) >= Number(promo.points_required) ? 'แลกสิทธิ์' : 'แต้มไม่พอ' }}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- รายการคิวของฉัน -->
+              <div>
+                <p class="text-xs font-bold text-slate-700 mb-2">ประวัติการจองคิวของคุณ</p>
+                <div v-if="portalData.bookings?.length" class="space-y-2">
+                  <div
+                    v-for="b in portalData.bookings"
+                    :key="b.id"
+                    class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <p class="font-bold text-slate-800 text-xs sm:text-sm">{{ b.service?.name }}</p>
+                      <p class="text-[11px] text-slate-500 mt-0.5">
+                        {{ formatDate(b.booking_date) }} เวลา {{ b.start_time }} - {{ b.end_time }} น. • ช่าง {{ b.staff?.name }}
+                      </p>
+                    </div>
+                    <span
+                      class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0"
+                      :class="{
+                        'bg-amber-100 text-amber-800': b.status === 'รอรับบริการ',
+                        'bg-blue-100 text-blue-800': b.status === 'กำลังนวด',
+                        'bg-emerald-100 text-emerald-800': b.status === 'เสร็จสิ้น',
+                        'bg-rose-100 text-rose-700': b.status === 'ยกเลิก',
+                      }"
+                    >
+                      {{ b.status }}
+                    </span>
+                  </div>
+                </div>
+                <p v-else class="text-xs text-slate-400">ยังไม่มีรายการจองคิว</p>
+              </div>
+
+              <!-- ประวัติได้รับ/ใช้แต้ม -->
+              <div v-if="portalData.histories?.length">
+                <p class="text-xs font-bold text-slate-700 mb-2">ประวัติคะแนนสะสม</p>
+                <div class="space-y-1.5 max-h-36 overflow-y-auto">
+                  <div
+                    v-for="h in portalData.histories"
+                    :key="h.id"
+                    class="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-slate-50 border border-slate-100"
+                  >
+                    <span class="text-slate-700 truncate pr-2">{{ h.note }}</span>
+                    <span
+                      class="font-bold shrink-0"
+                      :class="h.type === 'ได้รับ' ? 'text-emerald-600' : 'text-rose-600'"
+                    >
+                      {{ h.type === 'ได้รับ' ? `+${h.points}` : `-${h.points}` }} แต้ม
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -474,15 +485,27 @@
 
 <script setup lang="ts">
 import Swal from 'sweetalert2'
+import liff from '@line/liff'
 
 const route = useRoute()
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase || 'http://localhost:5000'
 const shopUrl = route.params.shop_url as string
 
-const { data: shop, pending, error, refresh } = await useFetch<any>(`${apiBase}/public/shops/${shopUrl}`)
+const LIFF_ID = '2013158328-YGzvEMHT'
+
+const ngrokHeaders = {
+  'ngrok-skip-browser-warning': 'true',
+}
+
+const { data: shop, pending, error, refresh } = await useFetch<any>(
+  `${apiBase}/public/shops/${shopUrl}`,
+  { headers: ngrokHeaders }
+)
 
 const today = new Date().toISOString().split('T')[0]
+const lineDisplayName = ref('')
+let liffInitPromise: Promise<void> | null = null
 
 // State สำหรับ Modal จองคิว
 const isBookingOpen = ref(false)
@@ -498,6 +521,38 @@ const bookingForm = reactive({
   first_name: '',
   phone: '',
   coupon_code: '',
+  line_user_id: '',
+})
+
+// ซิงก์โปรไฟล์ LINE เบื้องหลังแบบไม่บล็อก UI และไม่แสดงปุ่ม Login
+const ensureLiffSynced = () => {
+  if (liffInitPromise) return liffInitPromise
+
+  liffInitPromise = (async () => {
+    try {
+      await liff.init({ liffId: LIFF_ID })
+      if (liff.isLoggedIn()) {
+        const profile = await liff.getProfile()
+        bookingForm.line_user_id = profile.userId
+        lineDisplayName.value = profile.displayName
+        localStorage.setItem('line_user_id', profile.userId)
+        localStorage.setItem('line_display_name', profile.displayName)
+        if (!bookingForm.first_name) {
+          bookingForm.first_name = profile.displayName
+        }
+      }
+    } catch (err) {
+      console.warn('LIFF Init Warning:', err)
+    }
+  })()
+
+  return liffInitPromise
+}
+
+onMounted(() => {
+  bookingForm.line_user_id = localStorage.getItem('line_user_id') || ''
+  lineDisplayName.value = localStorage.getItem('line_display_name') || ''
+  ensureLiffSynced()
 })
 
 const selectedServiceObj = computed(() =>
@@ -527,12 +582,16 @@ const previewNetPrice = computed(() => {
 })
 
 const openBookingModal = async (serviceId?: number) => {
+  await ensureLiffSynced()
   bookingForm.service_id = serviceId || shop.value?.services?.[0]?.id || ''
   bookingForm.staff_id = ''
   bookingForm.booking_date = today
   bookingForm.start_time = ''
-  bookingForm.first_name = localStorage.getItem('customer_name') || ''
+  bookingForm.first_name = localStorage.getItem('customer_name') || lineDisplayName.value || ''
   bookingForm.phone = localStorage.getItem('customer_phone') || ''
+  if (!bookingForm.line_user_id) {
+    bookingForm.line_user_id = localStorage.getItem('line_user_id') || ''
+  }
   isBookingOpen.value = true
   if (bookingForm.service_id) await fetchPublicSlots()
 }
@@ -542,19 +601,28 @@ const openBookingWithService = (serviceId: number) => {
 }
 
 const fetchPublicSlots = async () => {
-  if (!bookingForm.service_id || !bookingForm.booking_date) return
+  const serviceIdNum = Number(bookingForm.service_id)
+  if (!bookingForm.service_id || Number.isNaN(serviceIdNum) || !bookingForm.booking_date) {
+    publicSlots.value = []
+    return
+  }
+
   loadingSlots.value = true
   bookingForm.start_time = ''
   try {
     const params = new URLSearchParams({
       date: bookingForm.booking_date,
-      service_id: String(bookingForm.service_id),
+      service_id: String(serviceIdNum),
     })
     if (bookingForm.staff_id) params.append('staff_id', String(bookingForm.staff_id))
 
     publicSlots.value = await $fetch<any[]>(
-      `${apiBase}/public/shops/${shopUrl}/slots?${params.toString()}`
+      `${apiBase}/public/shops/${shopUrl}/slots?${params.toString()}`,
+      { headers: ngrokHeaders }
     )
+  } catch (err) {
+    console.error('Fetch slots error:', err)
+    publicSlots.value = []
   } finally {
     loadingSlots.value = false
   }
@@ -565,14 +633,20 @@ const submitOnlineBooking = async () => {
   try {
     const created: any = await $fetch(`${apiBase}/public/shops/${shopUrl}/bookings`, {
       method: 'POST',
+      headers: ngrokHeaders,
       body: {
         ...bookingForm,
+        service_id: Number(bookingForm.service_id),
         staff_id: bookingForm.staff_id ? Number(bookingForm.staff_id) : undefined,
+        line_user_id: bookingForm.line_user_id || null,
       },
     })
 
     localStorage.setItem('customer_name', bookingForm.first_name)
     localStorage.setItem('customer_phone', bookingForm.phone)
+    if (bookingForm.line_user_id) {
+      localStorage.setItem('line_user_id', bookingForm.line_user_id)
+    }
     isBookingOpen.value = false
     await refresh()
 
@@ -590,6 +664,10 @@ const submitOnlineBooking = async () => {
       confirmButtonColor: shop.value?.theme_color || '#059669',
       confirmButtonText: 'ตกลง',
     })
+
+    if (liff.isInClient()) {
+      liff.closeWindow()
+    }
   } catch (err: any) {
     Swal.fire({
       icon: 'error',
@@ -616,26 +694,74 @@ const copyCoupon = async (code: string) => {
   })
 }
 
-// State สำหรับ Modal เช็กคิว / แต้มสะสม
+// =========================================================
+// State สำหรับ Modal เช็กคิว / แต้มสะสม (Customer Portal)
+// =========================================================
 const isPortalOpen = ref(false)
 const loadingPortal = ref(false)
 const portalPhone = ref('')
 const portalData = ref<any>(null)
+const linePortalNotFound = ref(false)
 
 const openCustomerPortal = async () => {
   portalPhone.value = localStorage.getItem('customer_phone') || ''
   portalData.value = null
+  linePortalNotFound.value = false
   isPortalOpen.value = true
-  if (portalPhone.value) await searchCustomerPortal()
+  loadingPortal.value = true
+
+  // รอให้ LIFF ซิงก์เสร็จก่อน เพื่อให้ได้ line_user_id ที่ชัวร์ที่สุด
+  await ensureLiffSynced()
+
+  // 1. ถ้ามี line_user_id ให้ดึงข้อมูลด้วย line_user_id ทันที (ไม่ต้องกรอกเบอร์)
+  if (bookingForm.line_user_id) {
+    await searchByLineId()
+  } else if (portalPhone.value) {
+    // 2. ถ้าไม่มี line_user_id แต่เคยกรอกเบอร์ไว้ ให้ค้นหาจากเบอร์เดิม
+    await searchByPhone()
+  } else {
+    loadingPortal.value = false
+  }
 }
 
-const searchCustomerPortal = async () => {
-  if (!portalPhone.value.trim()) return
+const searchByLineId = async () => {
+  if (!bookingForm.line_user_id) {
+    loadingPortal.value = false
+    return
+  }
+  loadingPortal.value = true
+  linePortalNotFound.value = false
+  try {
+    const res: any = await $fetch(
+      `${apiBase}/public/shops/${shopUrl}/customer?line_user_id=${encodeURIComponent(bookingForm.line_user_id)}`,
+      { headers: ngrokHeaders }
+    )
+    portalData.value = res
+    if (res?.customer?.phone) {
+      portalPhone.value = res.customer.phone
+      localStorage.setItem('customer_phone', res.customer.phone)
+    }
+  } catch {
+    // หาด้วย line_user_id ไม่เจอ -> เปิดช่องให้กรอกเบอร์โทรศัพท์ค้นหาแทน
+    portalData.value = null
+    linePortalNotFound.value = true
+  } finally {
+    loadingPortal.value = false
+  }
+}
+
+const searchByPhone = async () => {
+  if (!portalPhone.value.trim()) {
+    loadingPortal.value = false
+    return
+  }
   loadingPortal.value = true
   try {
-    portalData.value = await $fetch(
-      `${apiBase}/public/shops/${shopUrl}/customer?phone=${encodeURIComponent(portalPhone.value.trim())}`
+    const res: any = await $fetch(
+      `${apiBase}/public/shops/${shopUrl}/customer?phone=${encodeURIComponent(portalPhone.value.trim())}`,
+      { headers: ngrokHeaders }
     )
+    portalData.value = res
     localStorage.setItem('customer_phone', portalPhone.value.trim())
   } catch (err: any) {
     portalData.value = null
@@ -666,12 +792,20 @@ const redeemPromo = async (promo: any) => {
   try {
     await $fetch(`${apiBase}/public/shops/${shopUrl}/redeem`, {
       method: 'POST',
+      headers: ngrokHeaders,
       body: {
-        phone: portalPhone.value.trim(),
+        phone: portalData.value?.customer?.phone || portalPhone.value.trim(),
+        line_user_id: bookingForm.line_user_id || undefined,
         promotion_id: promo.id,
       },
     })
-    await searchCustomerPortal()
+
+    if (bookingForm.line_user_id && !linePortalNotFound.value) {
+      await searchByLineId()
+    } else {
+      await searchByPhone()
+    }
+
     Swal.fire({
       icon: 'success',
       title: 'แลกโปรโมชั่นสำเร็จ!',
@@ -702,6 +836,7 @@ const formatDate = (dateStr: string) => {
 .shop-page-bg {
   background-color: #ffffff;
   min-height: 100dvh;
+  overflow-x: hidden;
 }
 
 .shop-container {
@@ -721,6 +856,15 @@ const formatDate = (dateStr: string) => {
   height: 190px;
   background-color: #e2e8f0;
   overflow: hidden;
+}
+
+/* ป้องกัน iPhone/iOS ซูมค้างเวลาแตะพิมพ์ในช่องกรอกข้อมูล */
+@media screen and (max-width: 767px) {
+  :deep(input),
+  :deep(select),
+  :deep(textarea) {
+    font-size: 16px !important;
+  }
 }
 
 @media (min-width: 640px) {

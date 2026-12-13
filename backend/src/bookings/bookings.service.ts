@@ -54,24 +54,35 @@ export class BookingsService {
   }
 
   // 2. เช็กช่วงเวลาที่ว่างของพนักงานในวันที่เลือก (ใช้ร่วมกันทั้ง Online และ Walk-in)
-  async getAvailableSlots(
+ async getAvailableSlots(
     shopId: number,
     date: string,
     serviceId: number,
     staffId?: number,
   ) {
+    // ป้องกันการส่ง NaN เข้าไปคิวรีใน PostgreSQL
+    if (!serviceId || Number.isNaN(Number(serviceId)) || !date) {
+      return [];
+    }
+
     const shop = await this.shopRepo.findOneBy({ id: shopId });
     if (!shop) throw new NotFoundException('ไม่พบร้านค้า');
 
-    const service = await this.serviceRepo.findOneBy({ id: serviceId, shop_id: shopId });
+    const service = await this.serviceRepo.findOneBy({
+      id: Number(serviceId),
+      shop_id: shopId,
+    });
     if (!service) throw new NotFoundException('ไม่พบบริการที่เลือก');
 
     const duration = Number(service.duration_minutes) || 60;
     const openMins = this.timeToMinutes(shop.open_time || '09:00');
     const closeMins = this.timeToMinutes(shop.close_time || '20:00');
 
-    const staffs = staffId
-      ? await this.staffRepo.find({ where: { id: staffId, shop_id: shopId } })
+    const validStaffId =
+      staffId && !Number.isNaN(Number(staffId)) ? Number(staffId) : undefined;
+
+    const staffs = validStaffId
+      ? await this.staffRepo.find({ where: { id: validStaffId, shop_id: shopId } })
       : await this.staffRepo.find({ where: { shop_id: shopId }, order: { id: 'ASC' } });
 
     if (!staffs.length) return [];
@@ -127,6 +138,36 @@ export class BookingsService {
     return slots;
   }
 
+  // เรียกใช้เมธอดนี้ต่อท้ายตอนสร้างการจองคิวสำเร็จ (createPublicBooking)
+  async sendLinePushMessage(
+    channelAccessToken: string,
+    lineUserId: string,
+    text: string,
+  ) {
+    if (!channelAccessToken || !lineUserId) return;
+
+    try {
+      const response = await fetch('https://api.line.me/v2/bot/message/push', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${channelAccessToken}`,
+        },
+        body: JSON.stringify({
+          to: lineUserId,
+          messages: [{ type: 'text', text }],
+        }),
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text();
+        console.error('LINE Push API Error:', response.status, errBody);
+      }
+    } catch (error) {
+      console.error('Failed to send LINE message:', error);
+    }
+  }
+
   // 3. สร้างการจองคิวใหม่ (ใช้ Transaction + Pessimistic Lock กันคิวชน 100%)
   async createBooking(
     shopId: number,
@@ -143,6 +184,8 @@ export class BookingsService {
       coupon_code?: string;
     },
   ) {
+
+     console.log('createBooking payload:', payload);
     const cleanPhone = (payload.phone || '').trim();
     if (!cleanPhone || !payload.first_name?.trim()) {
       throw new BadRequestException('กรุณากรอกชื่อและเบอร์โทรศัพท์ลูกค้า');
@@ -356,15 +399,30 @@ export class BookingsService {
     });
   }
 
-  // 5. ลูกค้าเช็กคิวของฉัน + แต้มสะสม + ประวัติแต้มจากเบอร์โทร
-  async getCustomerPortal(shopId: number, phone: string) {
-    const cleanPhone = (phone || '').trim();
-    const customer = await this.customerRepo.findOneBy({
-      shop_id: shopId,
-      phone: cleanPhone,
-    });
+ // 5. ลูกค้าเช็กคิวของฉัน + แต้มสะสม + ประวัติแต้ม (ค้นหาจาก line_user_id เป็นหลัก ถ้าไม่มีค่อยหาจากเบอร์โทร)
+  async getCustomerPortal(
+    shopId: number,
+    query: { phone?: string; line_user_id?: string },
+  ) {
+    const cleanLineId = (query.line_user_id || '').trim();
+    const cleanPhone = (query.phone || '').trim();
+
+    let customer = cleanLineId
+      ? await this.customerRepo.findOneBy({
+          shop_id: shopId,
+          line_user_id: cleanLineId,
+        })
+      : null;
+
+    if (!customer && cleanPhone) {
+      customer = await this.customerRepo.findOneBy({
+        shop_id: shopId,
+        phone: cleanPhone,
+      });
+    }
+
     if (!customer) {
-      throw new NotFoundException('ไม่พบประวัติการจองหรือแต้มสะสมของเบอร์โทรนี้');
+      throw new NotFoundException('ไม่พบประวัติการจองหรือแต้มสะสม');
     }
 
     const [bookings, histories] = await Promise.all([
