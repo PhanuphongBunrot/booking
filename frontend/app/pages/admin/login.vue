@@ -129,7 +129,7 @@ const handleLogin = async () => {
       body: form,
     })
     tokenCookie.value = res.access_token
-    router.push('/admin/settings')
+    router.push('/admin/bookings')
   } catch (err: any) {
     errorMsg.value = err?.data?.message || 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง'
   } finally {

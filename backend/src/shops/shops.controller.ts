@@ -117,6 +117,10 @@ export class PublicShopController {
       line_id: shop.line_id,
       open_time: shop.open_time,
       close_time: shop.close_time,
+      promotions: shop.promotions,
+      coupons: shop.coupons,
+      services: shop.services,
+      staffs: shop.staffs,
     };
   }
 }

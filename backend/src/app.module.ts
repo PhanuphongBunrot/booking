@@ -9,6 +9,16 @@ import { UserAdmin } from './user-admins/entities/user-admin.entity';
 import { AuthModule } from './auth/auth.module';
 import { UserAdminsModule } from './user-admins/user-admins.module';
 import { StaffsModule } from './staffs/staffs.module';
+import { ServicesModule } from './services/services.module';
+import { Service } from './services/entities/service.entity';
+import { PromotionsModule } from './promotions/promotions.module';
+import { Promotion } from './promotions/entities/promotion.entity';
+import { CouponsModule } from './coupons/coupons.module';
+import { Coupon } from './coupons/entities/coupon.entity';
+import { BookingsModule } from './bookings/bookings.module';
+import { Booking } from './bookings/entities/booking.entity';
+import { Customer } from './bookings/entities/customer.entity';
+import { PointHistory } from './bookings/entities/point-history.entity';
 
 @Module({
   imports: [
@@ -24,7 +34,7 @@ import { StaffsModule } from './staffs/staffs.module';
       useFactory: (configService: ConfigService) => ({
         type: 'postgres',
         url: configService.get<string>('DATABASE_URL'),
-        entities: [Shop, UserAdmin, Staff, StaffHoliday],
+        entities: [Shop, UserAdmin, Staff,  StaffHoliday, Service, Promotion, Coupon, Booking, Customer, PointHistory],
         synchronize: true, // สร้างตาราง shops ใน Supabase ให้อัตโนมัติ
         ssl: {
           rejectUnauthorized: false, // จำเป็นสำหรับการเชื่อมต่อ Supabase
@@ -39,6 +49,14 @@ import { StaffsModule } from './staffs/staffs.module';
     UserAdminsModule,
 
     StaffsModule,
+
+    ServicesModule,
+
+    PromotionsModule,
+
+    CouponsModule,
+
+    BookingsModule,
 
    
   ],

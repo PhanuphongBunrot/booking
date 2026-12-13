@@ -130,11 +130,11 @@
         </form>
 
         <!-- ฝั่งขวา: ตัวอย่างหน้าร้านมือถือ (Live Mobile Preview - 5 คอลัมน์) -->
-        <div class="lg:col-span-5 lg:sticky lg:top-24">
+        <div class="lg:col-span-5 lg:sticky lg:top-20">
           <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3 text-center">
             ตัวอย่างหน้าจอลูกค้า (Live Preview)
           </p>
-          <div class="max-w-[340px] mx-auto bg-white rounded-[2.2rem] shadow-xl border-[6px] border-slate-800 overflow-hidden">
+          <div class="max-w-[350px] mx-auto bg-white rounded-[2.2rem] shadow-xl border-[6px] border-slate-800 overflow-hidden">
             <!-- แบนเนอร์ -->
             <div class="h-32 bg-slate-200 relative">
               <img v-if="shop.banner_url" :src="shop.banner_url" class="w-full h-full object-cover" />
@@ -143,26 +143,101 @@
 
             <!-- โลโก้ + ชื่อร้าน -->
             <div class="px-5 pb-6 -mt-10 relative">
-              <img
-                :src="shop.logo_url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(shop.name || 'S')"
-                class="w-20 h-20 rounded-2xl object-cover border-4 border-white shadow-md bg-white"
-              />
+              <div class="flex items-end justify-between">
+                <img
+                  :src="shop.logo_url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(shop.name || 'S')"
+                  class="w-20 h-20 rounded-2xl object-cover border-4 border-white shadow-md bg-white"
+                />
+                <span
+                  v-if="shop.service_type"
+                  :style="{ color: shop.theme_color || '#059669', borderColor: (shop.theme_color || '#059669') + '40' }"
+                  class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-50 border"
+                >
+                  {{ shop.service_type }}
+                </span>
+              </div>
+
               <h3 class="text-lg font-bold text-slate-800 mt-2.5">{{ shop.name || 'ชื่อร้านค้าของคุณ' }}</h3>
               <p class="text-xs text-slate-500 mt-0.5">{{ shop.description || 'คำอธิบายร้านค้าจะแสดงตรงนี้' }}</p>
 
               <div class="flex items-center gap-3 mt-3 text-[11px] text-slate-600">
-                <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">
+                  <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
                   เปิด {{ shop.open_time }} - {{ shop.close_time }}
                 </span>
-                <span v-if="shop.phone">โทร {{ shop.phone }}</span>
+                <span v-if="shop.phone" class="inline-flex items-center gap-1">
+                  <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
+                  </svg>
+                  {{ shop.phone }}
+                </span>
               </div>
 
-              <!-- ประกาศ -->
+              <!-- ประกาศ (SVG Megaphone) -->
               <div
                 v-if="shop.announcement"
-                class="mt-3 p-2.5 rounded-xl text-xs bg-amber-50 text-amber-800 border border-amber-200/70"
+                class="mt-3 p-2.5 rounded-xl text-xs bg-amber-50 text-amber-800 border border-amber-200/70 flex items-start gap-2"
               >
-                📢 {{ shop.announcement }}
+                <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+                </svg>
+                <span>{{ shop.announcement }}</span>
+              </div>
+
+              <!-- ส่วนแสดงคูปองส่วนลดใน Live Preview (SVG Ticket) -->
+              <div v-if="activeCoupons.length" class="mt-4">
+                <div class="flex items-center justify-between mb-1.5">
+                  <p class="text-[11px] font-bold text-slate-700 inline-flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+                    </svg>
+                    <span>คูปองส่วนลดที่ใช้ได้</span>
+                  </p>
+                  <NuxtLink to="/admin/coupons" class="text-[10px] text-emerald-600 font-medium hover:underline">จัดการ</NuxtLink>
+                </div>
+                <div class="space-y-1.5">
+                  <div
+                    v-for="c in activeCoupons"
+                    :key="c.id"
+                    class="flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50/70 border border-dashed border-emerald-300 text-xs"
+                  >
+                    <div>
+                      <span class="font-mono font-bold text-emerald-800">{{ c.code }}</span>
+                      <p class="text-[10px] text-slate-500">เหลือ {{ Math.max(0, c.usage_limit - c.used_count) }} สิทธิ์</p>
+                    </div>
+                    <span class="font-bold text-emerald-700">
+                      {{ c.discount_type === 'percent' ? `ลด ${Number(c.discount_value)}%` : `ลด ฿${Number(c.discount_value).toLocaleString()}` }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ส่วนแสดงโปรโมชั่นแลกแต้มใน Live Preview (SVG Gift) -->
+              <div v-if="activePromotions.length" class="mt-4">
+                <div class="flex items-center justify-between mb-1.5">
+                  <p class="text-[11px] font-bold text-slate-700 inline-flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+                    </svg>
+                    <span>โปรโมชั่นแลกแต้มสะสม</span>
+                  </p>
+                  <NuxtLink to="/admin/promotions" class="text-[10px] text-emerald-600 font-medium hover:underline">จัดการ</NuxtLink>
+                </div>
+                <div class="space-y-1.5">
+                  <div
+                    v-for="p in activePromotions"
+                    :key="p.id"
+                    class="flex items-center justify-between px-3 py-2 rounded-xl bg-amber-50/80 border border-amber-200/70 text-xs"
+                  >
+                    <span class="font-medium text-slate-800 truncate pr-2">{{ p.name }}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-amber-500 text-white font-bold text-[10px] shrink-0">
+                      {{ p.points_required }} แต้ม
+                    </span>
+                  </div>
+                </div>
               </div>
 
               <!-- ปุ่มจำลองตามสีธีม -->
@@ -196,19 +271,42 @@ definePageMeta({
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase || 'http://localhost:5000'
 const token = useCookie('shop_admin_token')
+const headers = computed(() => ({ Authorization: `Bearer ${token.value}` }))
 
 const shop = ref<any>(null)
+const promotions = ref<any[]>([])
+const coupons = ref<any[]>([])
 const saving = ref(false)
 const uploadingLogo = ref(false)
 const uploadingBanner = ref(false)
 
 const presetColors = ['#059669', '#2563eb', '#7c3aed', '#db2777', '#d97706', '#0f172a']
 
+const todayStr = () => new Date().toISOString().split('T')[0]
+
+const activePromotions = computed(() =>
+  promotions.value.filter((p) => p.is_active && (!p.expired_at || p.expired_at >= todayStr()))
+)
+
+const activeCoupons = computed(() =>
+  coupons.value.filter(
+    (c) =>
+      c.is_active &&
+      (!c.expired_at || c.expired_at >= todayStr()) &&
+      c.used_count < c.usage_limit
+  )
+)
+
 const fetchMyShop = async () => {
-  shop.value = await $fetch(`${apiBase}/admin/my-shop`, {
-    headers: { Authorization: `Bearer ${token.value}` },
-  })
+  const [shopRes, promoRes, couponRes] = await Promise.all([
+    $fetch<any>(`${apiBase}/admin/my-shop`, { headers: headers.value }),
+    $fetch<any[]>(`${apiBase}/admin/promotions`, { headers: headers.value }).catch(() => []),
+    $fetch<any[]>(`${apiBase}/admin/coupons`, { headers: headers.value }).catch(() => []),
+  ])
+  shop.value = shopRes
   if (!shop.value.theme_color) shop.value.theme_color = '#059669'
+  promotions.value = promoRes
+  coupons.value = couponRes
 }
 
 onMounted(fetchMyShop)
@@ -227,7 +325,7 @@ const handleFileUpload = async (event: Event, type: 'logo' | 'banner') => {
 
     const res: any = await $fetch(`${apiBase}/admin/my-shop/upload`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${token.value}` },
+      headers: headers.value,
       body: formData,
     })
 
@@ -260,7 +358,7 @@ const saveSettings = async () => {
   try {
     await $fetch(`${apiBase}/admin/my-shop`, {
       method: 'PATCH',
-      headers: { Authorization: `Bearer ${token.value}` },
+      headers: headers.value,
       body: {
         name: shop.value.name,
         phone: shop.value.phone,

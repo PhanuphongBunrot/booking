@@ -3,10 +3,14 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ShopsService } from './shops.service';
 import { ShopsController, MyShopController ,PublicShopController} from './shops.controller';
 import { Shop } from './entities/shop.entity';
+import { Promotion } from '../promotions/entities/promotion.entity';
+import { Coupon } from '../coupons/entities/coupon.entity';
+import { Service } from '../services/entities/service.entity';
+import { Staff } from '../staffs/entities/staff.entity';
 
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Shop])],
+  imports: [TypeOrmModule.forFeature([Shop, Promotion, Coupon, Service, Staff])],
   controllers: [ShopsController, MyShopController, PublicShopController],
   providers: [ShopsService],
 })
