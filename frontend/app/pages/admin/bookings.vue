@@ -211,6 +211,9 @@ const availableSlots = ref<any[]>([])
 const isModalOpen = ref(false)
 const loadingSlots = ref(false)
 const saving = ref(false)
+const isSyncing = ref(false) // สถานะกำลังซิงค์ข้อมูลเบื้องหลัง
+
+let pollingTimer: ReturnType<typeof setInterval> | null = null
 
 const walkInForm = reactive({
   service_id: '' as number | '',
@@ -222,11 +225,26 @@ const walkInForm = reactive({
   phone: '',
 })
 
-const loadBookings = async () => {
-  const query = selectedDate.value ? `?date=${selectedDate.value}` : ''
-  bookings.value = await $fetch<any[]>(`${apiBase}/admin/bookings${query}`, {
-    headers: headers.value,
-  })
+const loadBookings = async (silent = false) => {
+  if (isSyncing.value) return
+  if (!silent) isSyncing.value = true
+
+  try {
+    const query = selectedDate.value ? `?date=${selectedDate.value}` : ''
+    const latestBookings = await $fetch<any[]>(`${apiBase}/admin/bookings${query}`, {
+      headers: headers.value,
+    })
+
+    // อัปเดตข้อมูลเฉพาะเมื่อรายการหรือสถานะมีการเปลี่ยนแปลง
+    if (JSON.stringify(bookings.value) !== JSON.stringify(latestBookings)) {
+      bookings.value = latestBookings
+    }
+  } catch (error) {
+    // หากเป็นการดึงข้อมูลอัตโนมัติเบื้องหลัง (silent) ไม่ต้องเด้ง Error รบกวนแอดมิน
+    if (!silent) console.error('โหลดข้อมูลคิวไม่สำเร็จ:', error)
+  } finally {
+    isSyncing.value = false
+  }
 }
 
 const loadMasterData = async () => {
@@ -238,8 +256,40 @@ const loadMasterData = async () => {
   staffs.value = stfRes
 }
 
+// เริ่มระบบดึงข้อมูลอัตโนมัติทุกๆ 10 วินาที
+const startPolling = () => {
+  stopPolling()
+  pollingTimer = setInterval(() => {
+    // หยุดดึงข้อมูลชั่วคราวถ้ากำลังเปิดหน้าต่างรับคิว Walk-in หรือไม่ได้เปิดแท็บนี้ค้างไว้
+    if (!isModalOpen.value && document.visibilityState === 'visible') {
+      loadBookings(true)
+    }
+  }, 10000) // 10000 ms = 10 วินาที (ปรับเพิ่ม-ลดได้ตามต้องการ)
+}
+
+const stopPolling = () => {
+  if (pollingTimer) {
+    clearInterval(pollingTimer)
+    pollingTimer = null
+  }
+}
+
+// ดึงข้อมูลทันทีเมื่อแอดมินสลับแท็บหรือเปิดหน้าจอจอมือถือกลับมาดู
+const handleVisibilityChange = () => {
+  if (document.visibilityState === 'visible') {
+    loadBookings(true)
+  }
+}
+
 onMounted(async () => {
   await Promise.all([loadBookings(), loadMasterData()])
+  startPolling()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onUnmounted(() => {
+  stopPolling()
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 
 const openWalkInModal = async () => {

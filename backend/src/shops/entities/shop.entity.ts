@@ -4,7 +4,10 @@ import {
   Column,
   CreateDateColumn,
   UpdateDateColumn,
+  ManyToOne,
+  JoinColumn,
 } from 'typeorm';
+import { Package } from '../../packages/entities/package.entity';
 
 @Entity('shops')
 export class Shop {
@@ -56,7 +59,25 @@ export class Shop {
   close_time: string; // เวลาปิดร้าน (เช่น "20:00")
 
   @Column({ nullable: true })
-liff_id: string;
+  liff_id: string;
+
+  // --- ผูกแพ็คเกจสิทธิ์การใช้งานของร้าน ---
+  @Column({ nullable: true })
+  package_id: number | null;
+
+  @ManyToOne(() => Package, (pkg) => pkg.shops, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'package_id' })
+  package: Package | null;
+  // ---------------------------------------
+
+  @Column({ type: 'timestamp', nullable: true })
+  package_expired_at: Date | null; // วันและเวลาที่แพ็คเกจหมดอายุ
+
+  @Column({ default: false })
+  has_used_trial: boolean;
 
   @CreateDateColumn()
   created_at: Date;

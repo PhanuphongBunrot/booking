@@ -66,7 +66,7 @@ export class BookingsController {
   }
 
   // ================= PUBLIC (CUSTOMER) ENDPOINTS =================
-@Get('public/shops/:url/slots')
+  @Get('public/shops/:url/slots')
   async getPublicSlots(
     @Param('url') url: string,
     @Query('date') date: string,
@@ -103,7 +103,7 @@ export class BookingsController {
     });
   }
 
- @Get('public/shops/:url/customer')
+  @Get('public/shops/:url/customer')
   async getCustomerInfo(
     @Param('url') url: string,
     @Query('phone') phone?: string,
@@ -129,5 +129,21 @@ export class BookingsController {
       body.phone,
       Number(body.promotion_id),
     );
+  }
+  @UseGuards(ShopAdminGuard)
+  @Get('admin/redemptions')
+  async getRedemptions(
+    @Req() req: any,
+    @Query('status') status?: 'pending' | 'used',
+  ) {
+    const shopId = req.user.shop_id;
+    return this.bookingsService.getShopRedemptions(shopId, status);
+  }
+
+  @UseGuards(ShopAdminGuard)
+  @Patch('admin/redemptions/:id/use')
+  async useRedemption(@Req() req: any, @Param('id') id: string) {
+    const shopId = req.user.shop_id;
+    return this.bookingsService.markPromotionUsed(shopId, Number(id));
   }
 }

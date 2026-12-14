@@ -1,44 +1,24 @@
 <template>
-  <div class="min-h-screen bg-slate-50/80 pb-12">
-    <!-- Top Navbar -->
-    <header class="bg-white border-b border-slate-200/80 sticky top-0 z-30">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-md shadow-blue-600/20 shrink-0">
-            <svg width="20" height="20" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-            </svg>
-          </div>
-          <div>
-            <h1 class="text-base sm:text-lg font-bold text-slate-800 leading-tight">จัดการร้านค้า (Super Admin)</h1>
-            <p class="text-xs text-slate-500 hidden sm:block">เปิดร้านค้า ตั้งค่า LINE OA / LIFF และออกบัญชี Admin ประจำร้าน</p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2 sm:gap-3">
-          <button
-            @click="openModal()"
-            class="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white px-3.5 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-md shadow-blue-600/20 transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <svg width="16" height="16" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
-            </svg>
-            <span>เพิ่มร้านค้า<span class="hidden sm:inline">ใหม่</span></span>
-          </button>
-          <button
-            @click="logout"
-            class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition flex items-center gap-1.5 cursor-pointer"
-          >
-            <svg width="16" height="16" class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-            </svg>
-            <span class="hidden sm:inline">ออกจากระบบ</span>
-          </button>
-        </div>
-      </div>
-    </header>
-
+  <div class="pb-12">
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+      <!-- หัวข้อหน้าและปุ่มเพิ่มร้านค้า -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-800">จัดการร้านค้าทั้งหมด</h1>
+          <p class="text-xs text-slate-500 mt-0.5">เปิดร้านค้า กำหนดแพ็คเกจ ตั้งค่า LINE OA / LIFF และออกบัญชี Admin ประจำร้าน</p>
+        </div>
+
+        <button
+          @click="openModal()"
+          class="self-start sm:self-auto bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-md shadow-blue-600/20 transition flex items-center gap-1.5 cursor-pointer"
+        >
+          <svg width="16" height="16" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>เพิ่มร้านค้าใหม่</span>
+        </button>
+      </div>
+
       <!-- แถบสรุปสถิติภาพรวม -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="bg-white rounded-2xl p-5 border border-slate-200/70 shadow-sm flex items-center justify-between">
@@ -84,7 +64,7 @@
         </div>
       </div>
 
-      <!-- Desktop Table View (แสดงบนจอขนาดกลางขึ้นไป) -->
+      <!-- Desktop Table View -->
       <div class="hidden md:block bg-white rounded-2xl shadow-sm border border-slate-200/70 overflow-hidden">
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
@@ -92,6 +72,7 @@
               <tr class="bg-slate-50/80 border-b border-slate-200/80 text-slate-500 text-xs uppercase tracking-wider">
                 <th class="py-3.5 px-4 font-semibold">ID</th>
                 <th class="py-3.5 px-4 font-semibold">ร้านค้า</th>
+                <th class="py-3.5 px-4 font-semibold">แพ็คเกจสิทธิ์</th>
                 <th class="py-3.5 px-4 font-semibold">ประเภทบริการ</th>
                 <th class="py-3.5 px-4 font-semibold">ลิงก์หน้าร้าน</th>
                 <th class="py-3.5 px-4 font-semibold">เวลาเปิด - ปิด</th>
@@ -113,6 +94,17 @@
                       <div class="text-xs text-slate-400">LINE: {{ shop.line_id || '-' }}</div>
                     </div>
                   </div>
+                </td>
+                <td class="py-4 px-4">
+                  <span
+                    v-if="shop.package || getPackageName(shop.package_id)"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 bg-violet-50 text-violet-700 rounded-lg text-xs font-bold border border-violet-200/80"
+                  >
+                    {{ shop.package?.name || getPackageName(shop.package_id) }}
+                  </span>
+                  <span v-else class="px-2.5 py-1 bg-slate-100 text-slate-500 rounded-lg text-xs font-medium">
+                    เปิดทั้งหมด (ไม่จำกัด)
+                  </span>
                 </td>
                 <td class="py-4 px-4">
                   <span class="px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-lg text-xs font-medium border border-indigo-100">
@@ -178,7 +170,7 @@
                 </td>
               </tr>
               <tr v-if="!shops?.length">
-                <td colspan="7" class="py-12 text-center text-slate-400 text-sm">
+                <td colspan="8" class="py-12 text-center text-slate-400 text-sm">
                   ยังไม่มีข้อมูลร้านค้าในระบบ กดปุ่ม "+ เพิ่มร้านค้าใหม่" เพื่อเริ่มต้น
                 </td>
               </tr>
@@ -187,7 +179,7 @@
         </div>
       </div>
 
-      <!-- Mobile Card View (แสดงบนจอมือถือ อ่านง่ายไม่ต้องเลื่อนตาราง) -->
+      <!-- Mobile Card View -->
       <div class="grid grid-cols-1 gap-4 md:hidden">
         <div
           v-for="shop in shops"
@@ -205,9 +197,17 @@
                   <span class="font-bold text-slate-800 text-sm">{{ shop.name }}</span>
                   <span class="text-[11px] font-mono text-slate-400">#{{ shop.id }}</span>
                 </div>
-                <span class="inline-block mt-0.5 px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded text-[11px] font-medium">
-                  {{ shop.service_type }}
-                </span>
+                <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <span class="px-2 py-0.5 bg-indigo-50 text-indigo-700 rounded text-[11px] font-medium">
+                    {{ shop.service_type }}
+                  </span>
+                  <span
+                    v-if="shop.package || getPackageName(shop.package_id)"
+                    class="px-2 py-0.5 bg-violet-50 text-violet-700 rounded text-[11px] font-bold border border-violet-200/70"
+                  >
+                    {{ shop.package?.name || getPackageName(shop.package_id) }}
+                  </span>
+                </div>
               </div>
             </div>
             <span
@@ -278,18 +278,31 @@
             <input v-model="form.name" required class="w-full border border-slate-200 rounded-xl p-2.5 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10" placeholder="เช่น สบายใจ นวดแผนไทย" />
           </div>
 
-          <div>
-            <label class="block font-medium text-slate-700 mb-1">ประเภทบริการ *</label>
-            <select v-model="form.service_type" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-white outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10">
-              <option value="" disabled>-- กรุณาเลือกประเภทบริการ --</option>
-              <option value="นวด / สปา">นวด / สปา</option>
-              <option value="ตัดผม / บาร์เบอร์">ตัดผม / บาร์เบอร์</option>
-              <option value="เสริมสวย / ทำเล็บ / ต่อขนตา">เสริมสวย / ทำเล็บ / ต่อขนตา</option>
-              <option value="คลินิกความงาม / ทันตกรรม">คลินิกความงาม / ทันตกรรม</option>
-              <option value="คาร์แคร์ / ล้างรถ">คาร์แคร์ / ล้างรถ</option>
-              <option value="ฟิตเนส / โยคะ / สนามกีฬา">ฟิตเนส / โยคะ / สนามกีฬา</option>
-              <option value="อื่นๆ">อื่นๆ</option>
-            </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">ประเภทบริการ *</label>
+              <select v-model="form.service_type" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-white outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/10">
+                <option value="" disabled>-- กรุณาเลือกประเภทบริการ --</option>
+                <option value="นวด / สปา">นวด / สปา</option>
+                <option value="ตัดผม / บาร์เบอร์">ตัดผม / บาร์เบอร์</option>
+                <option value="เสริมสวย / ทำเล็บ / ต่อขนตา">เสริมสวย / ทำเล็บ / ต่อขนตา</option>
+                <option value="คลินิกความงาม / ทันตกรรม">คลินิกความงาม / ทันตกรรม</option>
+                <option value="คาร์แคร์ / ล้างรถ">คาร์แคร์ / ล้างรถ</option>
+                <option value="ฟิตเนส / โยคะ / สนามกีฬา">ฟิตเนส / โยคะ / สนามกีฬา</option>
+                <option value="อื่นๆ">อื่นๆ</option>
+              </select>
+            </div>
+
+            <!-- เลือกแพ็คเกจสิทธิ์การใช้งาน -->
+            <div>
+              <label class="block font-medium text-slate-700 mb-1">แพ็คเกจสิทธิ์เมนู</label>
+              <select v-model="form.package_id" class="w-full border border-slate-200 rounded-xl p-2.5 bg-white outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/10">
+                <option :value="null">-- ไม่ระบุ (เปิดสิทธิ์ทุกเมนู) --</option>
+                <option v-for="pkg in packages || []" :key="pkg.id" :value="pkg.id">
+                  {{ pkg.name }} ({{ Number(pkg.price_monthly) === 0 ? 'ฟรี' : `฿${Number(pkg.price_monthly).toLocaleString()}/ด.` }})
+                </option>
+              </select>
+            </div>
           </div>
 
           <div class="grid grid-cols-2 gap-3 sm:gap-4">
@@ -400,6 +413,7 @@
 
 <script setup lang="ts">
 definePageMeta({
+  layout: 'super-admin',
   middleware: 'super-admin-auth'
 })
 
@@ -412,9 +426,15 @@ const authHeaders = computed(() => ({
   Authorization: `Bearer ${token.value}`
 }))
 
-const { data: shops, refresh, error } = await useFetch<any[]>(`${apiBase}/super-admin/shops`, {
-  headers: authHeaders
-})
+const [{ data: shops, refresh, error }, { data: packages }] = await Promise.all([
+  useFetch<any[]>(`${apiBase}/super-admin/shops`, { headers: authHeaders }),
+  useFetch<any[]>(`${apiBase}/super-admin/packages`, { headers: authHeaders, default: () => [] })
+])
+
+const getPackageName = (packageId?: number | null) => {
+  if (!packageId || !packages.value?.length) return ''
+  return packages.value.find((p: any) => p.id === packageId)?.name || ''
+}
 
 watchEffect(() => {
   if (error.value?.statusCode === 401) {
@@ -431,6 +451,7 @@ const editingId = ref<number | null>(null)
 const form = reactive({
   name: '',
   service_type: '',
+  package_id: null as number | null,
   line_id: '',
   liff_id: '',
   url: '',
@@ -447,6 +468,7 @@ const openModal = (shop: any = null) => {
     Object.assign(form, {
       name: shop.name || '',
       service_type: shop.service_type || '',
+      package_id: shop.package_id ?? shop.package?.id ?? null,
       line_id: shop.line_id || '',
       liff_id: shop.liff_id || '',
       url: shop.url || '',
@@ -461,6 +483,7 @@ const openModal = (shop: any = null) => {
     Object.assign(form, {
       name: '',
       service_type: '',
+      package_id: null,
       line_id: '',
       liff_id: '',
       url: '',
@@ -481,6 +504,7 @@ const saveShop = async () => {
 
   const payload = {
     ...form,
+    package_id: form.package_id ? Number(form.package_id) : null,
     liff_id: form.liff_id?.trim() || '',
     line_channel_access_token: form.line_channel_access_token?.trim() || '',
     line_channel_secret: form.line_channel_secret?.trim() || ''
@@ -546,10 +570,5 @@ const deleteShopAdmin = async (adminId: number) => {
     headers: authHeaders.value
   })
   await fetchShopAdmins(selectedShop.value.id)
-}
-
-const logout = () => {
-  token.value = null
-  router.push('/super-admin/login')
 }
 </script>

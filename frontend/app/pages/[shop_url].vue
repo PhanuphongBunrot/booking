@@ -244,7 +244,6 @@
         </div>
 
         <form @submit.prevent="submitOnlineBooking" class="p-5 space-y-4 text-sm overflow-y-auto">
-          <!-- 1. เลือกบริการ -->
           <div>
             <label class="block font-semibold text-slate-700 mb-1">1. เลือกบริการ *</label>
             <select v-model="bookingForm.service_id" @change="fetchPublicSlots" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-white outline-none focus:border-emerald-500">
@@ -255,7 +254,6 @@
             </select>
           </div>
 
-          <!-- 2. เลือกวันที่ & ช่าง -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">2. วันที่ต้องการจอง *</label>
@@ -271,13 +269,18 @@
             </div>
           </div>
 
-          <!-- 4. เลือกช่วงเวลาที่ว่าง -->
+          <!-- 4. เลือกช่วงเวลาที่ว่าง (อ้างอิงเวลาปัจจุบันด้วย) -->
           <div>
-            <label class="block font-semibold text-slate-700 mb-1.5">4. เลือกเวลาที่ว่าง *</label>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block font-semibold text-slate-700">4. เลือกเวลาที่ว่าง *</label>
+              <span v-if="bookingForm.booking_date === today" class="text-[11px] text-slate-400">
+                เวลาปัจจุบัน {{ currentTimeText }} น.
+              </span>
+            </div>
             <div v-if="loadingSlots" class="text-xs text-slate-400 py-2">กำลังโหลดตารางเวลาว่าง...</div>
-            <div v-else-if="publicSlots.length" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-36 overflow-y-auto p-1">
+            <div v-else-if="availableFutureSlots.length" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-36 overflow-y-auto p-1">
               <button
-                v-for="slot in publicSlots"
+                v-for="slot in availableFutureSlots"
                 :key="slot.time"
                 type="button"
                 @click="bookingForm.start_time = slot.time"
@@ -291,11 +294,10 @@
               </button>
             </div>
             <p v-else class="text-xs text-rose-600 bg-rose-50 p-2.5 rounded-xl border border-rose-100">
-              ไม่มีคิวว่างในวันที่เลือก กรุณาเปลี่ยนวันที่หรือเปลี่ยนช่าง
+              {{ bookingForm.booking_date === today ? 'ไม่มีคิวว่างเหลือสำหรับวันนี้แล้ว กรุณาเลือกจองวันถัดไป' : 'ไม่มีคิวว่างในวันที่เลือก กรุณาเปลี่ยนวันที่หรือเปลี่ยนช่าง' }}
             </p>
           </div>
 
-          <!-- 5. ข้อมูลผู้จอง -->
           <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">ชื่อผู้จอง *</label>
@@ -307,7 +309,6 @@
             </div>
           </div>
 
-          <!-- 6. โค้ดส่วนลด & สรุปยอดสุทธิ -->
           <div>
             <label class="block font-semibold text-slate-700 mb-1">โค้ดคูปองส่วนลด (ถ้ามี)</label>
             <input v-model="bookingForm.coupon_code" placeholder="กรอกโค้ด เช่น NEW50" class="w-full border border-slate-200 rounded-xl p-2.5 font-mono uppercase outline-none focus:border-emerald-500" />
@@ -356,13 +357,12 @@
         </div>
 
         <div class="p-5 space-y-4 text-sm overflow-y-auto">
-          <!-- กำลังโหลดข้อมูล -->
           <div v-if="loadingPortal" class="text-center py-8 text-xs text-slate-500">
             กำลังโหลดข้อมูลคิวและแต้มสะสมของคุณ...
           </div>
 
           <template v-else>
-            <!-- แสดงช่องกรอกเบอร์โทร: เฉพาะตอนที่ "ไม่มี line_user_id" หรือ "ค้นหาด้วย line_user_id แล้วไม่เจอข้อมูล" -->
+            <!-- ช่องกรอกเบอร์โทร: แสดงเฉพาะตอนไม่มี line_user_id หรือค้นหาไม่เจอ -->
             <form
               v-if="!bookingForm.line_user_id || linePortalNotFound"
               @submit.prevent="searchByPhone"
@@ -456,16 +456,30 @@
                 <p v-else class="text-xs text-slate-400">ยังไม่มีรายการจองคิว</p>
               </div>
 
-              <!-- ประวัติได้รับ/ใช้แต้ม -->
+              <!-- ประวัติได้รับ/ใช้แต้ม (กดดูบัตร E-Voucher สำหรับรายการที่แลกโปรโมชั่นได้) -->
               <div v-if="portalData.histories?.length">
-                <p class="text-xs font-bold text-slate-700 mb-2">ประวัติคะแนนสะสม</p>
-                <div class="space-y-1.5 max-h-36 overflow-y-auto">
+                <p class="text-xs font-bold text-slate-700 mb-2">ประวัติคะแนนสะสม & สิทธิ์ที่แลก</p>
+                <div class="space-y-2 max-h-48 overflow-y-auto">
                   <div
                     v-for="h in portalData.histories"
                     :key="h.id"
-                    class="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-slate-50 border border-slate-100"
+                    @click="h.type === 'ใช้ไป' ? openVoucherModal(h) : null"
+                    :class="h.type === 'ใช้ไป' ? 'cursor-pointer hover:border-amber-400 bg-amber-50/40 border-amber-200/80' : 'bg-slate-50 border-slate-100'"
+                    class="flex items-center justify-between text-xs px-3 py-2.5 rounded-xl border transition"
                   >
-                    <span class="text-slate-700 truncate pr-2">{{ h.note }}</span>
+                    <div class="min-w-0 pr-2">
+                      <p class="text-slate-800 font-semibold truncate">{{ h.note }}</p>
+                      <p v-if="h.created_at" class="text-[10px] text-slate-400 mt-0.5">
+                        แลกเมื่อ: {{ formatDateTime(h.created_at) }}
+                      </p>
+                      <span
+                        v-if="h.type === 'ใช้ไป'"
+                        class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold"
+                        :class="h.is_used ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-700'"
+                      >
+                        {{ h.is_used ? `ใช้สิทธิ์แล้ว (${formatDateTime(h.used_at)})` : 'กดเพื่อแสดงบัตรรับสิทธิ์หน้าร้าน →' }}
+                      </span>
+                    </div>
                     <span
                       class="font-bold shrink-0"
                       :class="h.type === 'ได้รับ' ? 'text-emerald-600' : 'text-rose-600'"
@@ -477,6 +491,80 @@
               </div>
             </div>
           </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 3: บัตรคูปองแลกสิทธิ์ (E-Voucher) แสดงให้พนักงานหน้าร้านดู -->
+    <!-- ========================================================= -->
+    <div v-if="activeVoucher" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 z-[60]">
+      <div class="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden border border-slate-100">
+        <!-- ส่วนหัวบัตร -->
+        <div
+          :style="{ backgroundColor: activeVoucher.is_used ? '#64748b' : (shop?.theme_color || '#059669') }"
+          class="p-5 text-white text-center relative"
+        >
+          <p class="text-xs uppercase tracking-widest opacity-80">E-Voucher • {{ shop?.name }}</p>
+          <h3 class="text-lg font-extrabold mt-1">
+            {{ activeVoucher.promotion?.name || activeVoucher.note?.replace('แลกโปรโมชั่น: ', '') }}
+          </h3>
+          <div class="mt-2 inline-block px-3 py-0.5 rounded-full bg-white/20 font-mono text-xs font-bold">
+            รหัสอ้างอิง: #RED-{{ String(activeVoucher.id).padStart(4, '0') }}
+          </div>
+        </div>
+
+        <!-- รายละเอียดเวลาและสถานะ -->
+        <div class="p-5 space-y-3 text-sm">
+          <!-- นาฬิกาเวลาจริงวิ่งวินาที ป้องกันการแคปหน้าจอเก่ามาใช้ -->
+          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
+            <p class="text-[11px] text-slate-500">เวลาปัจจุบัน (แสดงให้พนักงานตรวจสอบ)</p>
+            <p class="text-lg font-mono font-extrabold text-slate-800 mt-0.5">{{ liveClockText }}</p>
+          </div>
+
+          <div class="space-y-2 text-xs border-t border-b border-dashed border-slate-200 py-3">
+            <div class="flex justify-between">
+              <span class="text-slate-500">ชื่อลูกค้า:</span>
+              <span class="font-bold text-slate-800">{{ portalData?.customer?.first_name }} ({{ portalData?.customer?.phone }})</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">ใช้แต้มแลก:</span>
+              <span class="font-bold text-amber-600">{{ Number(activeVoucher.points).toLocaleString() }} แต้ม</span>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500">วัน-เวลาที่กดแลก:</span>
+              <span class="font-semibold text-slate-800">{{ formatDateTime(activeVoucher.created_at) }}</span>
+            </div>
+            <div v-if="activeVoucher.is_used && activeVoucher.used_at" class="flex justify-between">
+              <span class="text-slate-500">วัน-เวลาที่ใช้สิทธิ์จริง:</span>
+              <span class="font-semibold text-emerald-700">{{ formatDateTime(activeVoucher.used_at) }}</span>
+            </div>
+          </div>
+
+          <!-- ป้ายสถานะใหญ่ -->
+          <div
+            v-if="!activeVoucher.is_used"
+            class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-center"
+          >
+            <p class="text-xs font-extrabold text-amber-800">สถานะ: ยังไม่ได้ใช้สิทธิ์ (รอรับบริการ)</p>
+            <p class="text-[11px] text-amber-700 mt-0.5">ยื่นหน้าจอนี้ให้พนักงานหน้าร้านเพื่อกดยืนยันใช้สิทธิ์</p>
+          </div>
+
+          <div
+            v-else
+            class="p-3 rounded-2xl bg-slate-100 border border-slate-200 text-center"
+          >
+            <p class="text-xs font-extrabold text-slate-700">สถานะ: ใช้สิทธิ์เรียบร้อยแล้ว</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">คูปองนี้ถูกใช้งานแล้ว ไม่สามารถใช้ซ้ำได้</p>
+          </div>
+
+          <button
+            type="button"
+            @click="closeVoucherModal"
+            class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm cursor-pointer"
+          >
+            ปิดหน้าต่างบัตรคูปอง
+          </button>
         </div>
       </div>
     </div>
@@ -501,14 +589,20 @@ const { data: shop, pending, error, refresh } = await useFetch<any>(
   { headers: ngrokHeaders }
 )
 
-// ดึง LIFF_ID ของร้านค้านี้จากฐานข้อมูล (ของใครของมัน)
 const activeLiffId = computed(() => (shop.value?.liff_id || '').trim())
-
-// แยก key ใน localStorage ตามร้านค้า เพื่อไม่ให้ line_user_id ปนกันระหว่างร้าน
 const lineUserIdStorageKey = `line_user_id_${shopUrl}`
 const lineNameStorageKey = `line_display_name_${shopUrl}`
 
-const today = new Date().toISOString().split('T')[0]
+// คืนค่าวันที่ปัจจุบัน YYYY-MM-DD ตามเวลาท้องถิ่นเครื่องผู้ใช้
+const getTodayLocalStr = () => {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  return `${y}-${m}-${d}`
+}
+
+const today = getTodayLocalStr()
 const lineDisplayName = ref('')
 let liffInitPromise: Promise<void> | null = null
 let initializedLiffId = ''
@@ -518,6 +612,8 @@ const isBookingOpen = ref(false)
 const loadingSlots = ref(false)
 const submittingBooking = ref(false)
 const publicSlots = ref<any[]>([])
+const nowTimestamp = ref(Date.now())
+let slotClockTimer: ReturnType<typeof setInterval> | null = null
 
 const bookingForm = reactive({
   service_id: '' as number | '',
@@ -530,7 +626,39 @@ const bookingForm = reactive({
   line_user_id: '',
 })
 
-// ซิงก์โปรไฟล์ LINE ตาม liff_id ของร้านค้านี้
+// แสดงเวลาปัจจุบัน HH:mm
+const currentTimeText = computed(() => {
+  const d = new Date(nowTimestamp.value)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+})
+
+// กรองเฉพาะช่วงเวลาที่ยังไม่ผ่านเวลาปัจจุบัน (ถ้าจองวันที่เป็นวันนี้)
+const availableFutureSlots = computed(() => {
+  if (!publicSlots.value?.length) return []
+
+  const todayStr = getTodayLocalStr()
+  if (bookingForm.booking_date !== todayStr) {
+    return publicSlots.value
+  }
+
+  const now = new Date(nowTimestamp.value)
+  const currentTotalMinutes = now.getHours() * 60 + now.getMinutes()
+
+  return publicSlots.value.filter((slot) => {
+    const [hh, mm] = String(slot.time || '00:00').split(':').map(Number)
+    if (Number.isNaN(hh) || Number.isNaN(mm)) return false
+    const slotMinutes = hh * 60 + mm
+    return slotMinutes > currentTotalMinutes
+  })
+})
+
+// หากเวลาที่ลูกค้าเลือกไว้ล่วงหน้าเกิดเลยเวลาปัจจุบันไปแล้ว ให้ล้างค่าที่เลือกอัตโนมัติ
+watch(availableFutureSlots, (slots) => {
+  if (bookingForm.start_time && !slots.some((s) => s.time === bookingForm.start_time)) {
+    bookingForm.start_time = ''
+  }
+})
+
 const ensureLiffSynced = () => {
   const currentLiffId = activeLiffId.value
   if (!currentLiffId) return Promise.resolve()
@@ -564,6 +692,11 @@ const ensureLiffSynced = () => {
 onMounted(() => {
   bookingForm.line_user_id = localStorage.getItem(lineUserIdStorageKey) || ''
   lineDisplayName.value = localStorage.getItem(lineNameStorageKey) || ''
+
+  // อัปเดตเวลาปัจจุบันทุก 15 วินาทีเพื่อให้ตารางเวลาว่างอัปเดตตามเวลาจริงเสมอ
+  slotClockTimer = setInterval(() => {
+    nowTimestamp.value = Date.now()
+  }, 15000)
 
   watch(
     activeLiffId,
@@ -603,10 +736,11 @@ const previewNetPrice = computed(() => {
 })
 
 const openBookingModal = async (serviceId?: number) => {
+  nowTimestamp.value = Date.now()
   await ensureLiffSynced()
   bookingForm.service_id = serviceId || shop.value?.services?.[0]?.id || ''
   bookingForm.staff_id = ''
-  bookingForm.booking_date = today
+  bookingForm.booking_date = getTodayLocalStr()
   bookingForm.start_time = ''
   bookingForm.first_name = localStorage.getItem('customer_name') || lineDisplayName.value || ''
   bookingForm.phone = localStorage.getItem('customer_phone') || ''
@@ -622,6 +756,7 @@ const openBookingWithService = (serviceId: number) => {
 }
 
 const fetchPublicSlots = async () => {
+  nowTimestamp.value = Date.now()
   const serviceIdNum = Number(bookingForm.service_id)
   if (!bookingForm.service_id || Number.isNaN(serviceIdNum) || !bookingForm.booking_date) {
     publicSlots.value = []
@@ -716,13 +851,94 @@ const copyCoupon = async (code: string) => {
 }
 
 // =========================================================
-// State สำหรับ Modal เช็กคิว / แต้มสะสม (Customer Portal)
+// State สำหรับ Modal เช็กคิว / แต้มสะสม & บัตร E-Voucher
 // =========================================================
 const isPortalOpen = ref(false)
 const loadingPortal = ref(false)
 const portalPhone = ref('')
 const portalData = ref<any>(null)
 const linePortalNotFound = ref(false)
+
+const activeVoucher = ref<any>(null)
+const liveClockText = ref('')
+let clockTimer: ReturnType<typeof setInterval> | null = null
+
+const updateLiveClock = () => {
+  liveClockText.value = new Date().toLocaleTimeString('th-TH', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }) + ' น.'
+}
+
+const openVoucherModal = (historyItem: any) => {
+  activeVoucher.value = historyItem
+  updateLiveClock()
+  if (clockTimer) clearInterval(clockTimer)
+  clockTimer = setInterval(updateLiveClock, 1000)
+}
+
+const closeVoucherModal = () => {
+  activeVoucher.value = null
+  if (clockTimer) {
+    clearInterval(clockTimer)
+    clockTimer = null
+  }
+}
+
+onUnmounted(() => {
+  if (clockTimer) clearInterval(clockTimer)
+  if (slotClockTimer) clearInterval(slotClockTimer)
+})
+
+let portalPollTimer: ReturnType<typeof setInterval> | null = null
+
+const syncPortalSilent = async () => {
+  if (!isPortalOpen.value && !activeVoucher.value) return
+  try {
+    const query = bookingForm.line_user_id && !linePortalNotFound.value
+      ? `line_user_id=${encodeURIComponent(bookingForm.line_user_id)}`
+      : portalPhone.value.trim()
+        ? `phone=${encodeURIComponent(portalPhone.value.trim())}`
+        : ''
+
+    if (!query) return
+
+    const res: any = await $fetch(
+      `${apiBase}/public/shops/${shopUrl}/customer?${query}`,
+      { headers: ngrokHeaders }
+    )
+    portalData.value = res
+
+    // หากลูกค้าเปิดบัตร E-Voucher ค้างอยู่ ให้อัปเดตสถานะในบัตรทันที
+    if (activeVoucher.value && Array.isArray(res?.histories)) {
+      const updated = res.histories.find((h: any) => h.id === activeVoucher.value.id)
+      if (updated) {
+        activeVoucher.value = updated
+      }
+    }
+  } catch {
+    // ข้ามหากเครือข่ายสะดุดชั่วคราว
+  }
+}
+
+// เปิด/ปิดการซิงก์อัตโนมัติเมื่อเปิดหรือปิดหน้า Portal / บัตร E-Voucher
+watch([isPortalOpen, activeVoucher], ([portalOpen, voucherOpen]) => {
+  if (portalOpen || voucherOpen) {
+    if (!portalPollTimer) {
+      portalPollTimer = setInterval(syncPortalSilent, 3000)
+    }
+  } else if (portalPollTimer) {
+    clearInterval(portalPollTimer)
+    portalPollTimer = null
+  }
+})
+
+onUnmounted(() => {
+  if (clockTimer) clearInterval(clockTimer)
+  if (slotClockTimer) clearInterval(slotClockTimer)
+  if (portalPollTimer) clearInterval(portalPollTimer)
+})
 
 const openCustomerPortal = async () => {
   portalPhone.value = localStorage.getItem('customer_phone') || ''
@@ -738,31 +954,6 @@ const openCustomerPortal = async () => {
   } else if (portalPhone.value) {
     await searchByPhone()
   } else {
-    loadingPortal.value = false
-  }
-}
-
-const searchByLineId = async () => {
-  if (!bookingForm.line_user_id) {
-    loadingPortal.value = false
-    return
-  }
-  loadingPortal.value = true
-  linePortalNotFound.value = false
-  try {
-    const res: any = await $fetch(
-      `${apiBase}/public/shops/${shopUrl}/customer?line_user_id=${encodeURIComponent(bookingForm.line_user_id)}`,
-      { headers: ngrokHeaders }
-    )
-    portalData.value = res
-    if (res?.customer?.phone) {
-      portalPhone.value = res.customer.phone
-      localStorage.setItem('customer_phone', res.customer.phone)
-    }
-  } catch {
-    portalData.value = null
-    linePortalNotFound.value = true
-  } finally {
     loadingPortal.value = false
   }
 }
@@ -807,7 +998,7 @@ const redeemPromo = async (promo: any) => {
   if (!confirm.isConfirmed) return
 
   try {
-    await $fetch(`${apiBase}/public/shops/${shopUrl}/redeem`, {
+    const res: any = await $fetch(`${apiBase}/public/shops/${shopUrl}/redeem`, {
       method: 'POST',
       headers: ngrokHeaders,
       body: {
@@ -823,12 +1014,13 @@ const redeemPromo = async (promo: any) => {
       await searchByPhone()
     }
 
-    Swal.fire({
-      icon: 'success',
-      title: 'แลกโปรโมชั่นสำเร็จ!',
-      text: 'แสดงหน้านี้ให้พนักงานหน้าร้านเพื่อรับสิทธิ์ได้เลยครับ',
-      confirmButtonColor: shop.value?.theme_color || '#059669',
-    })
+    const latestVoucher =
+      res?.redemption ||
+      portalData.value?.histories?.find((h: any) => h.type === 'ใช้ไป')
+
+    if (latestVoucher) {
+      openVoucherModal(latestVoucher)
+    }
   } catch (err: any) {
     Swal.fire({
       icon: 'error',
@@ -846,6 +1038,17 @@ const formatDate = (dateStr: string) => {
     month: 'short',
     year: 'numeric',
   })
+}
+
+const formatDateTime = (dateStr: string) => {
+  if (!dateStr) return '-'
+  return new Date(dateStr).toLocaleString('th-TH', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }) + ' น.'
 }
 </script>
 

@@ -1,16 +1,38 @@
 <template>
   <div class="pb-12">
     <main v-if="shop" class="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
-      <!-- หัวข้อหน้าและลิงก์หน้าร้านลูกค้า -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+      <!-- หัวข้อหน้าและปุ่มคัดลอกลิงก์ / สร้าง QR Code -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <div>
           <h1 class="text-lg sm:text-xl font-bold text-slate-800">ตกแต่งและตั้งค่าร้านค้า</h1>
           <p class="text-xs text-slate-500 mt-0.5">
-            ลิงก์หน้าร้านลูกค้า:
-            <a :href="`/${shop?.url}`" target="_blank" class="text-emerald-600 font-semibold hover:underline">
-              http://localhost:3000/{{ shop?.url }}
-            </a>
+            ปรับแต่งข้อมูลหน้าร้าน แชร์ลิงก์ หรือดาวน์โหลด QR Code สำหรับลูกค้าสแกนจองคิว
           </p>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            @click="copyShopLink"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+              <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+            </svg>
+            <span>คัดลอกลิงก์หน้าร้าน</span>
+          </button>
+
+          <button
+            type="button"
+            @click="openQrModal"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h7v7H3V3zm11 0h7v7h-7V3zM3 14h7v7H3v-7zm11 3h3v4h-3v-4zm4-3h3v3h-3v-3zm0 5h3v2h-3v-2z" />
+            </svg>
+            <span>สร้าง QR Code</span>
+          </button>
         </div>
       </div>
 
@@ -25,15 +47,25 @@
 
             <!-- อัปโหลดแบนเนอร์ -->
             <div>
-              <label class="block text-xs sm:text-sm font-medium text-slate-700 mb-2">รูปปกหน้าร้าน (Banner)</label>
+              <div class="flex items-center justify-between mb-2">
+                <label class="block text-xs sm:text-sm font-medium text-slate-700">รูปปกหน้าร้าน (Banner)</label>
+                <button
+                  v-if="shop.banner_url"
+                  type="button"
+                  @click="openExistingCropper(shop.banner_url, 'banner')"
+                  class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 cursor-pointer"
+                >
+                  ปรับตำแหน่งรูปเดิม
+                </button>
+              </div>
               <div class="relative h-32 sm:h-40 rounded-xl overflow-hidden bg-slate-100 border-2 border-dashed border-slate-300 flex items-center justify-center group">
                 <img v-if="shop.banner_url" :src="shop.banner_url" class="w-full h-full object-cover" />
                 <div v-else class="text-center text-slate-400 text-xs p-4">
-                  <p>แนะนำขนาด 1200 x 400 px</p>
+                  <p>แนะนำขนาด 1200 x 400 px (คลิกเพื่อเลือกรูปและจัดตำแหน่ง)</p>
                 </div>
-                <label class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-semibold cursor-pointer">
-                  <span>{{ uploadingBanner ? 'กำลังอัปโหลด...' : 'เปลี่ยนรูปแบนเนอร์' }}</span>
-                  <input type="file" accept="image/*" class="hidden" @change="handleFileUpload($event, 'banner')" />
+                <label class="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-semibold cursor-pointer">
+                  <span>{{ uploadingBanner ? 'กำลังอัปโหลด...' : 'เปลี่ยนรูปแบนเนอร์ (ลากจัดตำแหน่งได้)' }}</span>
+                  <input ref="bannerInputRef" type="file" accept="image/*" class="hidden" @change="onSelectImage($event, 'banner')" />
                 </label>
               </div>
             </div>
@@ -47,12 +79,22 @@
                 />
                 <label class="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-[11px] font-medium cursor-pointer text-center p-1">
                   {{ uploadingLogo ? '...' : 'เปลี่ยนโลโก้' }}
-                  <input type="file" accept="image/*" class="hidden" @change="handleFileUpload($event, 'logo')" />
+                  <input ref="logoInputRef" type="file" accept="image/*" class="hidden" @change="onSelectImage($event, 'logo')" />
                 </label>
               </div>
               <div class="text-xs text-slate-500 space-y-1">
-                <p class="font-semibold text-slate-700 text-sm">โลโก้ร้านค้า</p>
-                <p>คลิกที่รูปเพื่ออัปโหลดไฟล์จากเครื่อง (รองรับ JPG, PNG, WebP ขนาดไม่เกิน 2MB)</p>
+                <div class="flex items-center gap-2">
+                  <p class="font-semibold text-slate-700 text-sm">โลโก้ร้านค้า</p>
+                  <button
+                    v-if="shop.logo_url"
+                    type="button"
+                    @click="openExistingCropper(shop.logo_url, 'logo')"
+                    class="text-xs font-semibold text-emerald-600 hover:underline cursor-pointer"
+                  >
+                    จัดตำแหน่งรูปเดิม
+                  </button>
+                </div>
+                <p>คลิกที่รูปเพื่ออัปโหลดและลากจัดตำแหน่ง/ซูมภาพได้ทันที (รองรับ JPG, PNG, WebP)</p>
               </div>
             </div>
 
@@ -106,14 +148,112 @@
               <input v-model="shop.announcement" class="w-full border border-slate-200 rounded-xl p-2.5 outline-none focus:border-emerald-500" placeholder="เช่น จองคิวผ่านเว็บวันนี้ รับฟรีเครื่องดื่มสมุนไพร!" />
             </div>
 
-            <div class="grid grid-cols-2 gap-4">
-              <div>
+            <!-- เลือกเวลาเปิด-ปิด (รูปแบบ 2 คอลัมน์ ชั่วโมง:นาที 24 ชม. เหมือนตัวเลือกเดิม) -->
+            <div ref="timePickerContainerRef" class="grid grid-cols-2 gap-4">
+              <!-- เวลาเปิดร้าน -->
+              <div class="relative">
                 <label class="block font-medium text-slate-700 mb-1">เวลาเปิดร้าน</label>
-                <input v-model="shop.open_time" type="time" required class="w-full border border-slate-200 rounded-xl p-2.5" />
+                <button
+                  type="button"
+                  @click="toggleTimePicker('open')"
+                  class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white flex items-center justify-between text-slate-800 hover:border-slate-300 focus:border-emerald-500 outline-none transition cursor-pointer"
+                >
+                  <span class="font-medium">{{ shop.open_time || '10:00' }}</span>
+                  <svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15 14" />
+                  </svg>
+                </button>
+
+                <!-- Popover เลือกชั่วโมง (00-23) และ นาที (00-59) -->
+                <div
+                  v-if="activeTimeField === 'open'"
+                  class="absolute left-0 bottom-full mb-1.5 z-50 bg-white border border-slate-300 shadow-xl rounded-lg p-1.5 flex gap-1.5"
+                >
+                  <div ref="openHourListRef" class="w-14 h-52 overflow-y-auto custom-time-scroll space-y-0.5">
+                    <button
+                      v-for="h in hours24"
+                      :key="h"
+                      type="button"
+                      :data-val="h"
+                      @click="selectTimePart('open', 'hour', h)"
+                      class="w-full py-1.5 text-center text-sm rounded transition cursor-pointer"
+                      :class="getHourPart(shop.open_time) === h
+                        ? 'bg-blue-600 text-white font-bold ring-1 ring-slate-900'
+                        : 'text-slate-700 hover:bg-slate-100'"
+                    >
+                      {{ h }}
+                    </button>
+                  </div>
+                  <div ref="openMinuteListRef" class="w-14 h-52 overflow-y-auto custom-time-scroll space-y-0.5 border-l border-slate-100 pl-1.5">
+                    <button
+                      v-for="m in minutes60"
+                      :key="m"
+                      type="button"
+                      :data-val="m"
+                      @click="selectTimePart('open', 'minute', m)"
+                      class="w-full py-1.5 text-center text-sm rounded transition cursor-pointer"
+                      :class="getMinutePart(shop.open_time) === m
+                        ? 'bg-blue-600 text-white font-bold'
+                        : 'text-slate-700 hover:bg-slate-100'"
+                    >
+                      {{ m }}
+                    </button>
+                  </div>
+                </div>
               </div>
-              <div>
+
+              <!-- เวลาปิดร้าน -->
+              <div class="relative">
                 <label class="block font-medium text-slate-700 mb-1">เวลาปิดร้าน</label>
-                <input v-model="shop.close_time" type="time" required class="w-full border border-slate-200 rounded-xl p-2.5" />
+                <button
+                  type="button"
+                  @click="toggleTimePicker('close')"
+                  class="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 bg-white flex items-center justify-between text-slate-800 hover:border-slate-300 focus:border-emerald-500 outline-none transition cursor-pointer"
+                >
+                  <span class="font-medium">{{ shop.close_time || '20:00' }}</span>
+                  <svg class="w-4 h-4 text-slate-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="9" />
+                    <polyline points="12 7 12 12 15 14" />
+                  </svg>
+                </button>
+
+                <!-- Popover เลือกชั่วโมง (00-23) และ นาที (00-59) -->
+                <div
+                  v-if="activeTimeField === 'close'"
+                  class="absolute right-0 sm:left-0 sm:right-auto bottom-full mb-1.5 z-50 bg-white border border-slate-300 shadow-xl rounded-lg p-1.5 flex gap-1.5"
+                >
+                  <div ref="closeHourListRef" class="w-14 h-52 overflow-y-auto custom-time-scroll space-y-0.5">
+                    <button
+                      v-for="h in hours24"
+                      :key="h"
+                      type="button"
+                      :data-val="h"
+                      @click="selectTimePart('close', 'hour', h)"
+                      class="w-full py-1.5 text-center text-sm rounded transition cursor-pointer"
+                      :class="getHourPart(shop.close_time) === h
+                        ? 'bg-blue-600 text-white font-bold ring-1 ring-slate-900'
+                        : 'text-slate-700 hover:bg-slate-100'"
+                    >
+                      {{ h }}
+                    </button>
+                  </div>
+                  <div ref="closeMinuteListRef" class="w-14 h-52 overflow-y-auto custom-time-scroll space-y-0.5 border-l border-slate-100 pl-1.5">
+                    <button
+                      v-for="m in minutes60"
+                      :key="m"
+                      type="button"
+                      :data-val="m"
+                      @click="selectTimePart('close', 'minute', m)"
+                      class="w-full py-1.5 text-center text-sm rounded transition cursor-pointer"
+                      :class="getMinutePart(shop.close_time) === m
+                        ? 'bg-blue-600 text-white font-bold'
+                        : 'text-slate-700 hover:bg-slate-100'"
+                    >
+                      {{ m }}
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -176,7 +316,7 @@
                 </span>
               </div>
 
-              <!-- ประกาศ (SVG Megaphone) -->
+              <!-- ประกาศ -->
               <div
                 v-if="shop.announcement"
                 class="mt-3 p-2.5 rounded-xl text-xs bg-amber-50 text-amber-800 border border-amber-200/70 flex items-start gap-2"
@@ -187,7 +327,7 @@
                 <span>{{ shop.announcement }}</span>
               </div>
 
-              <!-- ส่วนแสดงคูปองส่วนลดใน Live Preview (SVG Ticket) -->
+              <!-- ส่วนแสดงคูปองส่วนลดใน Live Preview -->
               <div v-if="activeCoupons.length" class="mt-4">
                 <div class="flex items-center justify-between mb-1.5">
                   <p class="text-[11px] font-bold text-slate-700 inline-flex items-center gap-1.5">
@@ -215,7 +355,7 @@
                 </div>
               </div>
 
-              <!-- ส่วนแสดงโปรโมชั่นแลกแต้มใน Live Preview (SVG Gift) -->
+              <!-- ส่วนแสดงโปรโมชั่นแลกแต้มใน Live Preview -->
               <div v-if="activePromotions.length" class="mt-4">
                 <div class="flex items-center justify-between mb-1.5">
                   <p class="text-[11px] font-bold text-slate-700 inline-flex items-center gap-1.5">
@@ -257,6 +397,158 @@
         </div>
       </div>
     </main>
+
+    <!-- ========================================================= -->
+    <!-- MODAL QR Code หน้าร้านค้า + บันทึกเป็นรูปภาพ -->
+    <!-- ========================================================= -->
+    <div v-if="isQrModalOpen" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+      <div class="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden border border-slate-200">
+        <div
+          :style="{ backgroundColor: shop?.theme_color || '#059669' }"
+          class="p-5 text-white text-center relative"
+        >
+          <button
+            type="button"
+            @click="isQrModalOpen = false"
+            class="absolute top-3.5 right-4 text-white/80 hover:text-white text-2xl leading-none cursor-pointer"
+          >
+            &times;
+          </button>
+          <p class="text-[11px] uppercase tracking-widest opacity-85">สแกนเพื่อจองคิว & สะสมแต้ม</p>
+          <h3 class="text-lg font-extrabold mt-1 truncate">{{ shop?.name }}</h3>
+        </div>
+
+        <div class="p-6 flex flex-col items-center text-center space-y-4">
+          <div class="p-3.5 rounded-2xl bg-white border-2 border-slate-100 shadow-sm">
+            <img
+              :src="qrImageUrl"
+              alt="Shop QR Code"
+              class="w-52 h-52 object-contain block"
+            />
+          </div>
+
+          <p class="text-xs text-slate-500">
+            สามารถบันทึกรูปภาพ QR Code นี้ไปตั้งหน้าร้านหรือส่งให้ลูกค้าสแกนเข้าหน้าจองคิวได้ทันที
+          </p>
+
+          <div class="w-full flex flex-col gap-2 pt-1">
+            <button
+              type="button"
+              @click="downloadQrImage"
+              :disabled="downloadingQr"
+              :style="{ backgroundColor: shop?.theme_color || '#059669' }"
+              class="w-full py-3 rounded-xl text-white text-sm font-semibold shadow-sm cursor-pointer disabled:opacity-50"
+            >
+              {{ downloadingQr ? 'กำลังสร้างไฟล์รูปภาพ...' : 'บันทึกรูป QR Code (.png)' }}
+            </button>
+
+            <button
+              type="button"
+              @click="copyShopLink"
+              class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200/70 text-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              คัดลอกลิงก์หน้าร้าน
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL ปรับตำแหน่งและซูมรูปภาพ (เหมือน Facebook / LINE) -->
+    <!-- ========================================================= -->
+    <div v-if="cropper.isOpen" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+      <div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl overflow-hidden border border-slate-200">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div>
+            <h3 class="font-bold text-slate-800 text-base">
+              {{ cropper.type === 'banner' ? 'ลากเพื่อจัดตำแหน่งรูปปกแบนเนอร์' : 'ลากเพื่อจัดตำแหน่งโลโก้ร้าน' }}
+            </h3>
+            <p class="text-xs text-slate-500">คลิกค้างหรือใช้นิ้วลากรูปภาพขึ้น-ลง / ซ้าย-ขวา เพื่อจัดองค์ประกอบ</p>
+          </div>
+          <button type="button" @click="closeCropper" class="text-slate-400 hover:text-slate-600 text-2xl leading-none cursor-pointer">&times;</button>
+        </div>
+
+        <div class="p-5 bg-slate-900 flex flex-col items-center justify-center select-none">
+          <!-- กรอบแสดงภาพที่ลากเลื่อนได้ -->
+          <div
+            ref="cropViewportRef"
+            @mousedown="startDrag"
+            @touchstart.prevent="startDrag"
+            :style="{
+              width: cropper.viewportWidth + 'px',
+              height: cropper.viewportHeight + 'px',
+            }"
+            class="relative overflow-hidden border-2 border-white/80 shadow-xl cursor-grab active:cursor-grabbing bg-slate-800"
+            :class="cropper.type === 'logo' ? 'rounded-3xl' : 'rounded-xl'"
+          >
+            <img
+              v-if="cropper.imageUrl"
+              :src="cropper.imageUrl"
+              crossorigin="anonymous"
+              draggable="false"
+              @load="onCropImageLoad"
+              :style="{
+                width: renderedImgWidth + 'px',
+                height: renderedImgHeight + 'px',
+                transform: `translate(${cropper.offsetX}px, ${cropper.offsetY}px)`,
+              }"
+              class="max-w-none pointer-events-none select-none"
+            />
+
+            <!-- ป้ายแนะนำกลางภาพ -->
+            <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/60 text-white text-[11px] font-medium pointer-events-none whitespace-nowrap">
+              ลากรูปเพื่อปรับตำแหน่ง
+            </div>
+          </div>
+        </div>
+
+        <!-- แถบควบคุมการซูม & ปุ่มยืนยัน -->
+        <div class="p-5 bg-white space-y-4">
+          <div class="flex items-center gap-3">
+            <span class="text-xs font-semibold text-slate-600 shrink-0">ซูมภาพ</span>
+            <input
+              v-model.number="cropper.zoom"
+              @input="clampOffsets"
+              type="range"
+              min="1"
+              max="2.5"
+              step="0.02"
+              class="flex-1 accent-emerald-600 cursor-pointer"
+            />
+            <span class="text-xs font-mono text-slate-500 w-10 text-right">{{ Math.round(cropper.zoom * 100) }}%</span>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              @click="resetCropPosition"
+              class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+            >
+              รีเซ็ตตำแหน่งกึ่งกลาง
+            </button>
+
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                @click="closeCropper"
+                class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-xs sm:text-sm font-medium cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="button"
+                @click="confirmCropAndUpload"
+                :disabled="uploadingBanner || uploadingLogo"
+                class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm cursor-pointer disabled:opacity-50"
+              >
+                {{ uploadingBanner || uploadingLogo ? 'กำลังอัปโหลด...' : 'ใช้ตำแหน่งนี้' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -280,9 +572,70 @@ const saving = ref(false)
 const uploadingLogo = ref(false)
 const uploadingBanner = ref(false)
 
+const bannerInputRef = ref<HTMLInputElement | null>(null)
+const logoInputRef = ref<HTMLInputElement | null>(null)
+
 const presetColors = ['#059669', '#2563eb', '#7c3aed', '#db2777', '#d97706', '#0f172a']
 
 const todayStr = () => new Date().toISOString().split('T')[0]
+
+// =========================================================
+// ตัวเลือกเวลาแบบ 2 คอลัมน์ (ชั่วโมง 00-23 & นาที 00-59)
+// =========================================================
+const hours24 = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+const minutes60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'))
+
+const activeTimeField = ref<'open' | 'close' | null>(null)
+const timePickerContainerRef = ref<HTMLElement | null>(null)
+const openHourListRef = ref<HTMLElement | null>(null)
+const openMinuteListRef = ref<HTMLElement | null>(null)
+const closeHourListRef = ref<HTMLElement | null>(null)
+const closeMinuteListRef = ref<HTMLElement | null>(null)
+
+const getHourPart = (timeStr?: string) => (timeStr || '10:00').slice(0, 2)
+const getMinutePart = (timeStr?: string) => (timeStr || '10:00').slice(3, 5)
+
+const scrollToSelectedTime = (field: 'open' | 'close') => {
+  nextTick(() => {
+    const val = field === 'open' ? shop.value?.open_time || '10:00' : shop.value?.close_time || '20:00'
+    const hh = getHourPart(val)
+    const mm = getMinutePart(val)
+    const hBox = field === 'open' ? openHourListRef.value : closeHourListRef.value
+    const mBox = field === 'open' ? openMinuteListRef.value : closeMinuteListRef.value
+
+    const hBtn = hBox?.querySelector(`[data-val="${hh}"]`) as HTMLElement | null
+    const mBtn = mBox?.querySelector(`[data-val="${mm}"]`) as HTMLElement | null
+    if (hBox && hBtn) hBox.scrollTop = Math.max(0, hBtn.offsetTop - 60)
+    if (mBox && mBtn) mBox.scrollTop = Math.max(0, mBtn.offsetTop - 60)
+  })
+}
+
+const toggleTimePicker = (field: 'open' | 'close') => {
+  if (activeTimeField.value === field) {
+    activeTimeField.value = null
+  } else {
+    activeTimeField.value = field
+    scrollToSelectedTime(field)
+  }
+}
+
+const selectTimePart = (field: 'open' | 'close', part: 'hour' | 'minute', value: string) => {
+  if (!shop.value) return
+  const current = field === 'open' ? shop.value.open_time || '10:00' : shop.value.close_time || '20:00'
+  const hh = part === 'hour' ? value : getHourPart(current)
+  const mm = part === 'minute' ? value : getMinutePart(current)
+  const nextVal = `${hh}:${mm}`
+
+  if (field === 'open') shop.value.open_time = nextVal
+  else shop.value.close_time = nextVal
+}
+
+const handleClickOutsideTimePicker = (e: MouseEvent) => {
+  if (!activeTimeField.value) return
+  if (timePickerContainerRef.value && !timePickerContainerRef.value.contains(e.target as Node)) {
+    activeTimeField.value = null
+  }
+}
 
 const activePromotions = computed(() =>
   promotions.value.filter((p) => p.is_active && (!p.expired_at || p.expired_at >= todayStr()))
@@ -304,23 +657,287 @@ const fetchMyShop = async () => {
     $fetch<any[]>(`${apiBase}/admin/coupons`, { headers: headers.value }).catch(() => []),
   ])
   shop.value = shopRes
+  if (shop.value.open_time) shop.value.open_time = shop.value.open_time.slice(0, 5)
+  if (shop.value.close_time) shop.value.close_time = shop.value.close_time.slice(0, 5)
   if (!shop.value.theme_color) shop.value.theme_color = '#059669'
   promotions.value = promoRes
   coupons.value = couponRes
 }
 
-onMounted(fetchMyShop)
+onMounted(() => {
+  fetchMyShop()
+  window.addEventListener('click', handleClickOutsideTimePicker)
+})
 
-const handleFileUpload = async (event: Event, type: 'logo' | 'banner') => {
+// =========================================================
+// คัดลอกลิงก์หน้าร้าน & สร้าง/ดาวน์โหลดรูป QR Code
+// =========================================================
+const isQrModalOpen = ref(false)
+const downloadingQr = ref(false)
+
+const getPublicShopFullUrl = () => {
+  if (!shop.value?.url) return ''
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
+  return `${origin}/${shop.value.url}`
+}
+
+const qrImageUrl = computed(() => {
+  const targetUrl = getPublicShopFullUrl()
+  if (!targetUrl) return ''
+  return `https://api.qrserver.com/v1/create-qr-code/?size=600x600&margin=12&data=${encodeURIComponent(targetUrl)}`
+})
+
+const copyShopLink = async () => {
+  const fullUrl = getPublicShopFullUrl()
+  if (!fullUrl) return
+  await navigator.clipboard.writeText(fullUrl)
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon: 'success',
+    title: 'คัดลอกลิงก์หน้าร้านเรียบร้อยแล้ว!',
+    showConfirmButton: false,
+    timer: 2000,
+  })
+}
+
+const openQrModal = () => {
+  if (!shop.value?.url) return
+  isQrModalOpen.value = true
+}
+
+const downloadQrImage = async () => {
+  if (!qrImageUrl.value) return
+  downloadingQr.value = true
+  try {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve()
+      img.onerror = () => reject(new Error('โหลดรูป QR Code ไม่สำเร็จ'))
+      img.src = qrImageUrl.value
+    })
+
+    const canvas = document.createElement('canvas')
+    canvas.width = 720
+    canvas.height = 880
+    const ctx = canvas.getContext('2d')!
+
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+    ctx.fillStyle = shop.value?.theme_color || '#059669'
+    ctx.fillRect(0, 0, canvas.width, 150)
+
+    ctx.fillStyle = '#ffffff'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 34px sans-serif'
+    ctx.fillText(shop.value?.name || 'ร้านค้าของเรา', canvas.width / 2, 72)
+
+    ctx.font = '20px sans-serif'
+    ctx.fillText('สแกน QR Code เพื่อจองคิว & สะสมแต้ม', canvas.width / 2, 114)
+
+    ctx.drawImage(img, 110, 200, 500, 500)
+
+    ctx.fillStyle = '#334155'
+    ctx.font = 'bold 22px sans-serif'
+    ctx.fillText('เปิดกล้องมือถือสแกนได้เลย', canvas.width / 2, 765)
+
+    ctx.fillStyle = '#64748b'
+    ctx.font = '18px sans-serif'
+    ctx.fillText('จองคิวออนไลน์ • เช็กสถานะคิว • แลกแต้มสะสม', canvas.width / 2, 805)
+
+    const link = document.createElement('a')
+    link.download = `qr-${shop.value?.url || 'shop'}.png`
+    link.href = canvas.toDataURL('image/png')
+    link.click()
+  } catch {
+    Swal.fire({
+      icon: 'error',
+      title: 'บันทึกรูปภาพไม่สำเร็จ',
+      text: 'กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่อีกครั้ง',
+      confirmButtonColor: '#059669',
+    })
+  } finally {
+    downloadingQr.value = false
+  }
+}
+
+// =========================================================
+// ระบบลากปรับตำแหน่งและซูมรูปภาพ (Drag & Zoom Cropper)
+// =========================================================
+const cropper = reactive({
+  isOpen: false,
+  type: 'banner' as 'banner' | 'logo',
+  imageUrl: '',
+  naturalWidth: 0,
+  naturalHeight: 0,
+  viewportWidth: 480,
+  viewportHeight: 160,
+  zoom: 1,
+  offsetX: 0,
+  offsetY: 0,
+  isDragging: false,
+  dragStartX: 0,
+  dragStartY: 0,
+  startOffsetX: 0,
+  startOffsetY: 0,
+  loadedImgEl: null as HTMLImageElement | null,
+})
+
+const setupViewportSize = (type: 'banner' | 'logo') => {
+  const maxWidth = Math.min(480, window.innerWidth - 64)
+  if (type === 'banner') {
+    cropper.viewportWidth = maxWidth
+    cropper.viewportHeight = Math.round(maxWidth / 3)
+  } else {
+    const size = Math.min(260, maxWidth)
+    cropper.viewportWidth = size
+    cropper.viewportHeight = size
+  }
+}
+
+const baseScale = computed(() => {
+  if (!cropper.naturalWidth || !cropper.naturalHeight) return 1
+  return Math.max(
+    cropper.viewportWidth / cropper.naturalWidth,
+    cropper.viewportHeight / cropper.naturalHeight
+  )
+})
+
+const renderedImgWidth = computed(() => cropper.naturalWidth * baseScale.value * cropper.zoom)
+const renderedImgHeight = computed(() => cropper.naturalHeight * baseScale.value * cropper.zoom)
+
+const clampOffsets = () => {
+  const minX = Math.min(0, cropper.viewportWidth - renderedImgWidth.value)
+  const minY = Math.min(0, cropper.viewportHeight - renderedImgHeight.value)
+  cropper.offsetX = Math.max(minX, Math.min(0, cropper.offsetX))
+  cropper.offsetY = Math.max(minY, Math.min(0, cropper.offsetY))
+}
+
+const resetCropPosition = () => {
+  cropper.zoom = 1
+  cropper.offsetX = (cropper.viewportWidth - renderedImgWidth.value) / 2
+  cropper.offsetY = (cropper.viewportHeight - renderedImgHeight.value) / 2
+  clampOffsets()
+}
+
+const onCropImageLoad = (e: Event) => {
+  const img = e.target as HTMLImageElement
+  cropper.loadedImgEl = img
+  cropper.naturalWidth = img.naturalWidth
+  cropper.naturalHeight = img.naturalHeight
+  resetCropPosition()
+}
+
+const onSelectImage = (event: Event, type: 'logo' | 'banner') => {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
 
+  setupViewportSize(type)
+  cropper.type = type
+  cropper.zoom = 1
+  cropper.offsetX = 0
+  cropper.offsetY = 0
+  cropper.imageUrl = URL.createObjectURL(file)
+  cropper.isOpen = true
+
+  if (bannerInputRef.value) bannerInputRef.value.value = ''
+  if (logoInputRef.value) logoInputRef.value.value = ''
+}
+
+const openExistingCropper = (url: string, type: 'logo' | 'banner') => {
+  setupViewportSize(type)
+  cropper.type = type
+  cropper.zoom = 1
+  cropper.offsetX = 0
+  cropper.offsetY = 0
+  cropper.imageUrl = url + (url.includes('?') ? '&' : '?') + 't=' + Date.now()
+  cropper.isOpen = true
+}
+
+const getPointerCoords = (e: MouseEvent | TouchEvent) => {
+  if ('touches' in e && e.touches.length > 0) {
+    return { x: e.touches[0].clientX, y: e.touches[0].clientY }
+  }
+  const me = e as MouseEvent
+  return { x: me.clientX, y: me.clientY }
+}
+
+const startDrag = (e: MouseEvent | TouchEvent) => {
+  const { x, y } = getPointerCoords(e)
+  cropper.isDragging = true
+  cropper.dragStartX = x
+  cropper.dragStartY = y
+  cropper.startOffsetX = cropper.offsetX
+  cropper.startOffsetY = cropper.offsetY
+
+  window.addEventListener('mousemove', onDragMove)
+  window.addEventListener('mouseup', stopDrag)
+  window.addEventListener('touchmove', onDragMove, { passive: false })
+  window.addEventListener('touchend', stopDrag)
+}
+
+const onDragMove = (e: MouseEvent | TouchEvent) => {
+  if (!cropper.isDragging) return
+  if ('touches' in e) e.preventDefault()
+  const { x, y } = getPointerCoords(e)
+  cropper.offsetX = cropper.startOffsetX + (x - cropper.dragStartX)
+  cropper.offsetY = cropper.startOffsetY + (y - cropper.dragStartY)
+  clampOffsets()
+}
+
+const stopDrag = () => {
+  cropper.isDragging = false
+  window.removeEventListener('mousemove', onDragMove)
+  window.removeEventListener('mouseup', stopDrag)
+  window.removeEventListener('touchmove', onDragMove)
+  window.removeEventListener('touchend', stopDrag)
+}
+
+const closeCropper = () => {
+  stopDrag()
+  if (cropper.imageUrl.startsWith('blob:')) {
+    URL.revokeObjectURL(cropper.imageUrl)
+  }
+  cropper.isOpen = false
+  cropper.imageUrl = ''
+}
+
+const confirmCropAndUpload = async () => {
+  if (!cropper.loadedImgEl) return
+
+  const type = cropper.type
   if (type === 'logo') uploadingLogo.value = true
   else uploadingBanner.value = true
 
   try {
+    const outWidth = type === 'banner' ? 1200 : 400
+    const outHeight = type === 'banner' ? 400 : 400
+
+    const canvas = document.createElement('canvas')
+    canvas.width = outWidth
+    canvas.height = outHeight
+    const ctx = canvas.getContext('2d')!
+
+    const totalScale = baseScale.value * cropper.zoom
+    const sx = Math.max(0, -cropper.offsetX / totalScale)
+    const sy = Math.max(0, -cropper.offsetY / totalScale)
+    const sWidth = Math.min(cropper.naturalWidth - sx, cropper.viewportWidth / totalScale)
+    const sHeight = Math.min(cropper.naturalHeight - sy, cropper.viewportHeight / totalScale)
+
+    ctx.drawImage(cropper.loadedImgEl, sx, sy, sWidth, sHeight, 0, 0, outWidth, outHeight)
+
+    const blob: Blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('ไม่สามารถสร้างไฟล์รูปภาพได้'))),
+        'image/jpeg',
+        0.92
+      )
+    })
+
     const formData = new FormData()
-    formData.append('file', file)
+    formData.append('file', blob, `${type}-${Date.now()}.jpg`)
     formData.append('type', type)
 
     const res: any = await $fetch(`${apiBase}/admin/my-shop/upload`, {
@@ -332,11 +949,13 @@ const handleFileUpload = async (event: Event, type: 'logo' | 'banner') => {
     if (type === 'logo') shop.value.logo_url = res.url
     else shop.value.banner_url = res.url
 
+    closeCropper()
+
     Swal.fire({
       toast: true,
       position: 'top-end',
       icon: 'success',
-      title: 'อัปโหลดรูปภาพเรียบร้อย (อย่าลืมกดบันทึก)',
+      title: 'จัดตำแหน่งและอัปโหลดรูปเรียบร้อย (อย่าลืมกดบันทึก)',
       showConfirmButton: false,
       timer: 2500,
     })
@@ -344,7 +963,7 @@ const handleFileUpload = async (event: Event, type: 'logo' | 'banner') => {
     Swal.fire({
       icon: 'error',
       title: 'อัปโหลดรูปภาพไม่สำเร็จ',
-      text: err?.data?.message || 'กรุณาตรวจสอบขนาดหรือประเภทไฟล์อีกครั้ง',
+      text: err?.data?.message || 'กรุณาลองเลือกรูปภาพจากเครื่องใหม่อีกครั้ง',
       confirmButtonColor: '#059669',
     })
   } finally {
@@ -352,6 +971,11 @@ const handleFileUpload = async (event: Event, type: 'logo' | 'banner') => {
     uploadingBanner.value = false
   }
 }
+
+onUnmounted(() => {
+  stopDrag()
+  window.removeEventListener('click', handleClickOutsideTimePicker)
+})
 
 const saveSettings = async () => {
   saving.value = true
@@ -392,3 +1016,13 @@ const saveSettings = async () => {
   }
 }
 </script>
+
+<style scoped>
+.custom-time-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-time-scroll::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+</style>

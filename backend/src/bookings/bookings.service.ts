@@ -42,14 +42,14 @@ export class BookingsService {
   }
 
   // 1. ดึงรายการคิวทั้งหมดของร้าน (สำหรับ Admin)
-  findAllByShop(shopId: number, date?: string) {
+findAllByShop(shopId: number, date?: string) {
     const where: any = { shop_id: shopId };
     if (date) where.booking_date = date;
 
     return this.bookingRepo.find({
       where,
       relations: { service: true, staff: true, customer: true, coupon: true },
-      order: { booking_date: 'DESC', start_time: 'ASC' },
+      order: { id: 'DESC' }, // คิวที่เพิ่งจองเข้ามาล่าสุดอยู่บนสุดเสมอ
     });
   }
 
@@ -475,7 +475,7 @@ export class BookingsService {
     return { customer, bookings, histories };
   }
 
-  // 6. ลูกค้ากดแลกโปรโมชั่นด้วยแต้มสะสม
+ // 6. ลูกค้ากดแลกโปรโมชั่นด้วยแต้มสะสม
   async redeemPromotion(shopId: number, phone: string, promotionId: number) {
     return this.dataSource.transaction(async (manager) => {
       const customer = await manager.findOne(Customer, {
@@ -506,10 +506,65 @@ export class BookingsService {
         points: Number(promo.points_required),
         type: 'ใช้ไป',
         note: `แลกโปรโมชั่น: ${promo.name}`,
+        is_used: false,
+        used_at: null,
       });
-      await manager.save(PointHistory, history);
+      const savedHistory = await manager.save(PointHistory, history);
 
-      return { customer, promotion: promo };
+      return {
+        customer,
+        promotion: promo,
+        redemption: {
+          ...savedHistory,
+          promotion: promo,
+        },
+      };
+    });
+  }
+
+  // 7. พนักงานหน้าร้าน (Admin) กดยืนยันว่าลูกค้าใช้สิทธิ์โปรโมชั่นแล้ว
+  async markPromotionUsed(shopId: number, historyId: number) {
+    const record = await this.pointRepo.findOne({
+      where: { id: historyId, shop_id: shopId, type: 'ใช้ไป' },
+      relations: { promotion: true, customer: true },
+    });
+
+    if (!record) {
+      throw new NotFoundException('ไม่พบรายการแลกโปรโมชั่นนี้');
+    }
+    if (record.is_used) {
+      throw new BadRequestException('รายการนี้ถูกกดยืนยันใช้สิทธิ์ไปแล้ว');
+    }
+
+    record.is_used = true;
+    record.used_at = new Date();
+    return this.pointRepo.save(record);
+  }
+
+
+  // 8. ดึงรายการแลกโปรโมชั่นทั้งหมดของร้าน (สำหรับเมนูตรวจรับสิทธิ์ของ Admin)
+  async getShopRedemptions(shopId: number, status?: 'pending' | 'used') {
+    const whereCondition: any = {
+      shop_id: shopId,
+      type: 'ใช้ไป',
+    };
+
+    if (status === 'pending') {
+      whereCondition.is_used = false;
+    } else if (status === 'used') {
+      whereCondition.is_used = true;
+    }
+
+    return this.pointRepo.find({
+      where: whereCondition,
+      relations: {
+        customer: true,
+        promotion: true,
+      },
+      order: {
+        is_used: 'ASC', // เอาอันที่ยังไม่ใช้สิทธิ์ขึ้นก่อนเสมอ
+        id: 'DESC',     // เรียงจากรายการล่าสุดลงไป
+      },
     });
   }
 }

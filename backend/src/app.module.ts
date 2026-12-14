@@ -19,6 +19,9 @@ import { BookingsModule } from './bookings/bookings.module';
 import { Booking } from './bookings/entities/booking.entity';
 import { Customer } from './bookings/entities/customer.entity';
 import { PointHistory } from './bookings/entities/point-history.entity';
+import { PackagesModule } from './packages/packages.module';
+import { Package } from './packages/entities/package.entity';
+import { PackageOrder } from './packages/entities/package-order.entity';
 
 @Module({
   imports: [
@@ -34,7 +37,20 @@ import { PointHistory } from './bookings/entities/point-history.entity';
       useFactory: (configService: ConfigService) => ({
         type: 'postgres',
         url: configService.get<string>('DATABASE_URL'),
-        entities: [Shop, UserAdmin, Staff,  StaffHoliday, Service, Promotion, Coupon, Booking, Customer, PointHistory],
+        entities: [
+          Shop,
+          UserAdmin,
+          Staff,
+          StaffHoliday,
+          Service,
+          Promotion,
+          Coupon,
+          Booking,
+          Customer,
+          PointHistory,
+          Package,
+          PackageOrder,
+        ],
         synchronize: true, // สร้างตาราง shops ใน Supabase ให้อัตโนมัติ
         ssl: {
           rejectUnauthorized: false, // จำเป็นสำหรับการเชื่อมต่อ Supabase
@@ -58,7 +74,7 @@ import { PointHistory } from './bookings/entities/point-history.entity';
 
     BookingsModule,
 
-   
+    PackagesModule,
   ],
 })
 export class AppModule {}

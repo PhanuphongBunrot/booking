@@ -53,6 +53,14 @@ export class PointHistory {
   @Column({ type: 'varchar', length: 255, default: '' })
   note: string;
 
+
+
+  @Column({ default: false })
+  is_used: boolean;
+
+  @Column({ type: 'timestamp', nullable: true })
+  used_at: Date | null;
+
   @CreateDateColumn()
   created_at: Date;
 }

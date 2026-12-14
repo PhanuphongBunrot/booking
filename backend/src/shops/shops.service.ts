@@ -9,6 +9,7 @@ import { Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { Shop } from './entities/shop.entity';
+import { Package } from '../packages/entities/package.entity';
 import { CreateShopDto } from './dto/create-shop.dto';
 import { UpdateShopDto } from './dto/update-shop.dto';
 import { Promotion } from '../promotions/entities/promotion.entity';
@@ -23,6 +24,8 @@ export class ShopsService {
   constructor(
     @InjectRepository(Shop)
     private shopsRepository: Repository<Shop>,
+    @InjectRepository(Package)
+    private packageRepo: Repository<Package>,
     @InjectRepository(Promotion)
     private promoRepo: Repository<Promotion>,
     @InjectRepository(Coupon)
@@ -34,30 +37,70 @@ export class ShopsService {
     private configService: ConfigService,
   ) {
     const supabaseUrl = this.configService.get<string>('SUPABASE_URL')!;
-    const supabaseKey = this.configService.get<string>('SUPABASE_SERVICE_ROLE_KEY')!;
+    const supabaseKey = this.configService.get<string>(
+      'SUPABASE_SERVICE_ROLE_KEY',
+    )!;
     this.supabase = createClient(supabaseUrl, supabaseKey);
   }
 
-  create(createShopDto: CreateShopDto) {
+  async create(createShopDto: CreateShopDto) {
     const shop = this.shopsRepository.create(createShopDto);
-    return this.shopsRepository.save(shop);
+
+    if (createShopDto.package_id) {
+      const pkg = await this.packageRepo.findOneBy({
+        id: createShopDto.package_id,
+      });
+      if (pkg) {
+        const exp = new Date();
+        exp.setDate(exp.getDate() + Number(pkg.duration_days || 30));
+        shop.package_expired_at = exp;
+      }
+    }
+
+    const saved = await this.shopsRepository.save(shop);
+    return this.findOne(saved.id);
   }
 
   findAll() {
     return this.shopsRepository.find({
+      relations: { package: true },
       order: { id: 'DESC' },
     });
   }
 
   findOne(id: number) {
-    return this.shopsRepository.findOneBy({ id });
+    return this.shopsRepository.findOne({
+      where: { id },
+      relations: { package: true },
+    });
   }
 
   async update(id: number, updateShopDto: UpdateShopDto) {
     const shop = await this.shopsRepository.findOneBy({ id });
     if (!shop) throw new NotFoundException('ไม่พบร้านค้านี้');
+
+    // คำนวณวันหมดอายุใหม่เมื่อเปลี่ยนแพ็คเกจ หรือร้านเดิมยังไม่เคยกำหนดวันหมดอายุ
+    if (updateShopDto.package_id !== undefined) {
+      if (updateShopDto.package_id === null) {
+        shop.package_expired_at = null;
+      } else if (
+        updateShopDto.package_id !== shop.package_id ||
+        !shop.package_expired_at
+      ) {
+        const pkg = await this.packageRepo.findOneBy({
+          id: updateShopDto.package_id,
+        });
+        if (pkg) {
+          const exp = new Date();
+          exp.setDate(exp.getDate() + Number(pkg.duration_days || 30));
+          shop.package_expired_at = exp;
+        }
+      }
+    }
+
     Object.assign(shop, updateShopDto);
-    return this.shopsRepository.save(shop);
+    await this.shopsRepository.save(shop);
+    return this.findOne(id);
   }
 
   async remove(id: number) {
@@ -78,12 +121,15 @@ export class ShopsService {
         upsert: true,
       });
 
-    if (error) throw new BadRequestException(`อัปโหลดรูปไม่สำเร็จ: ${error.message}`);
-    const { data } = this.supabase.storage.from('shop-assets').getPublicUrl(filePath);
+    if (error)
+      throw new BadRequestException(`อัปโหลดรูปไม่สำเร็จ: ${error.message}`);
+    const { data } = this.supabase.storage
+      .from('shop-assets')
+      .getPublicUrl(filePath);
     return { url: data.publicUrl };
   }
 
-async findByUrl(url: string) {
+  async findByUrl(url: string) {
     const shop = await this.shopsRepository.findOneBy({ url });
     if (!shop) throw new NotFoundException('ไม่พบร้านค้านี้');
 
@@ -122,7 +168,9 @@ async findByUrl(url: string) {
 
     const activeCoupons = allCoupons.filter((c) => {
       const exp = normalizeDate(c.expired_at);
-      return (!exp || exp >= today) && Number(c.used_count) < Number(c.usage_limit);
+      return (
+        (!exp || exp >= today) && Number(c.used_count) < Number(c.usage_limit)
+      );
     });
 
     return {
