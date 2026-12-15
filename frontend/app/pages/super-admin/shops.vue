@@ -171,7 +171,7 @@
                       แก้ไข
                     </button>
                     <button
-                      @click="deleteShop(shop.id)"
+                      @click="deleteShop(shop)"
                       class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-600 rounded-lg text-xs font-medium transition cursor-pointer"
                     >
                       ลบ
@@ -269,7 +269,7 @@
               แก้ไข
             </button>
             <button
-              @click="deleteShop(shop.id)"
+              @click="deleteShop(shop)"
               class="px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl text-xs font-medium cursor-pointer"
             >
               ลบ
@@ -414,7 +414,7 @@
 
     <!-- Modal 2: จัดการบัญชี User Admin ประจำร้าน -->
     <div v-if="isAdminModalOpen" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-      <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden">
+      <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-100 overflow-hidden max-h-[90vh] flex flex-col">
         <div class="px-6 py-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
           <div>
             <h2 class="text-base font-bold text-slate-800">บัญชี Admin ประจำร้าน</h2>
@@ -423,7 +423,7 @@
           <button @click="isAdminModalOpen = false" class="text-slate-400 hover:text-slate-600 text-2xl leading-none cursor-pointer">&times;</button>
         </div>
 
-        <div class="p-6 space-y-4">
+        <div class="p-6 space-y-4 overflow-y-auto">
           <!-- ฟอร์มเพิ่มบัญชีใหม่ -->
           <form @submit.prevent="createShopAdmin" class="bg-slate-50 p-4 rounded-xl space-y-3 text-sm border border-slate-200/70">
             <p class="font-semibold text-slate-700 text-xs">+ สร้างบัญชีเข้าใช้งานให้ร้าน</p>
@@ -431,29 +431,86 @@
             <div>
               <input v-model="adminForm.username" required placeholder="Username (เช่น admin_sabaijai)" class="w-full border border-slate-200 rounded-xl p-2.5 bg-white text-sm outline-none focus:border-emerald-500" />
             </div>
-            <div>
-              <input v-model="adminForm.password" type="password" required minlength="6" placeholder="Password (อย่างน้อย 6 ตัวอักษร)" class="w-full border border-slate-200 rounded-xl p-2.5 bg-white text-sm outline-none focus:border-emerald-500" />
+            <div class="flex gap-2">
+              <input v-model="adminForm.password" type="text" required minlength="6" placeholder="Password (อย่างน้อย 6 ตัวอักษร)" class="flex-1 border border-slate-200 rounded-xl p-2.5 bg-white text-sm font-mono outline-none focus:border-emerald-500" />
+              <button
+                type="button"
+                @click="generateRandomPassword"
+                class="px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-semibold shrink-0 cursor-pointer"
+                title="สุ่มรหัสผ่าน"
+              >
+                สุ่มรหัส
+              </button>
             </div>
             <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-2.5 rounded-xl font-semibold shadow-sm transition cursor-pointer">
               สร้างบัญชี Admin
             </button>
           </form>
 
+          <!-- กล่องแสดงข้อมูลบัญชีที่เพิ่งสร้างใหม่หรือเพิ่งรีเซ็ต พร้อมปุ่มคัดลอกส่งลูกค้า -->
+          <div
+            v-if="lastCreatedCredentials && lastCreatedCredentials.shopId === selectedShop?.id"
+            class="bg-emerald-50/90 border border-emerald-200 rounded-xl p-3.5 space-y-2 text-xs"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-emerald-900">พร้อมส่งข้อมูลเข้าสู่ระบบให้ลูกค้า</span>
+              <button
+                type="button"
+                @click="copyAdminCredentials(lastCreatedCredentials.username, lastCreatedCredentials.password)"
+                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shadow-2xs transition cursor-pointer shrink-0"
+              >
+                คัดลอก User & Pass
+              </button>
+            </div>
+            <div class="bg-white/90 rounded-lg p-2.5 border border-emerald-200/70 font-mono text-[11px] text-slate-700 space-y-0.5">
+              <div>Username: <span class="font-bold text-slate-900">{{ lastCreatedCredentials.username }}</span></div>
+              <div>Password: <span class="font-bold text-emerald-700">{{ lastCreatedCredentials.password }}</span></div>
+            </div>
+          </div>
+
           <!-- รายชื่อบัญชีที่มีอยู่ -->
           <div>
             <p class="text-xs font-semibold text-slate-500 mb-2">บัญชีที่ใช้งานได้ ({{ shopAdmins?.length || 0 }})</p>
-            <div class="space-y-2 max-h-48 overflow-y-auto text-sm">
-              <div v-for="admin in shopAdmins" :key="admin.id" class="flex justify-between items-center p-3 border border-slate-200/80 rounded-xl bg-white">
-                <div class="flex items-center gap-2">
-                  <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">
-                    {{ admin.username?.charAt(0)?.toUpperCase() }}
+            <div class="space-y-2 max-h-56 overflow-y-auto text-sm">
+              <div v-for="admin in shopAdmins" :key="admin.id" class="p-3 border border-slate-200/80 rounded-xl bg-white space-y-2">
+                <div class="flex justify-between items-center gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs shrink-0">
+                      {{ admin.username?.charAt(0)?.toUpperCase() }}
+                    </div>
+                    <div class="min-w-0">
+                      <div class="font-medium text-slate-800 truncate">
+                        {{ admin.username }} <span class="text-xs text-slate-400">#{{ admin.id }}</span>
+                      </div>
+                      <div class="text-[11px] font-mono text-slate-500">
+                        Pass: <span class="font-semibold text-slate-700">{{ getSavedPassword(admin.username) || '•••••••• (เข้ารหัสไว้)' }}</span>
+                      </div>
+                    </div>
                   </div>
-                  <span class="font-medium text-slate-800">{{ admin.username }}</span>
-                  <span class="text-xs text-slate-400">#{{ admin.id }}</span>
                 </div>
-                <button @click="deleteShopAdmin(admin.id)" class="text-xs text-red-600 hover:bg-red-50 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer">
-                  ลบ
-                </button>
+
+                <div class="flex items-center justify-end gap-1.5 pt-1.5 border-t border-slate-100">
+                  <button
+                    type="button"
+                    @click="copyOrPromptPassword(admin)"
+                    class="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer"
+                  >
+                    คัดลอก User & Pass
+                  </button>
+                  <button
+                    type="button"
+                    @click="resetAdminPassword(admin)"
+                    class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-700 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer"
+                  >
+                    ตั้งรหัสใหม่
+                  </button>
+                  <button
+                    @click="deleteShopAdmin(admin.id)"
+                    class="text-xs text-red-600 hover:bg-red-50 px-2.5 py-1 rounded-lg font-medium transition cursor-pointer"
+                  >
+                    ลบ
+                  </button>
+                </div>
               </div>
               <p v-if="!shopAdmins.length" class="text-center text-slate-400 text-xs py-6 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
                 ยังไม่มีบัญชี Admin สำหรับร้านนี้
@@ -494,7 +551,6 @@ const getPackageName = (packageId?: number | null) => {
   return packages.value.find((p: any) => p.id === packageId)?.name || ''
 }
 
-// Endpoint URL กลางสำหรับนำไปใส่ใน LINE Developers
 const centralEndpointUrl = computed(() => {
   if (typeof window !== 'undefined') {
     return `${window.location.origin}/liff`
@@ -502,17 +558,16 @@ const centralEndpointUrl = computed(() => {
   return 'https://yourdomain.com/liff'
 })
 
-// สร้างลิงก์ LIFF ประจำร้าน (ใช้ LIFF ID ของร้าน ถ้าไม่มีใช้ LIFF กลาง)
 const buildShopLiffUrl = (shopSlug: string, customLiffId?: string) => {
   const liffId = customLiffId?.trim() || centralLiffId
   return `https://liff.line.me/${liffId}?shop=${encodeURIComponent(shopSlug.trim())}`
 }
 
-const copyText = async (text: string) => {
+const copyText = async (text: string, title = 'คัดลอกลิงก์เรียบร้อย!') => {
   await navigator.clipboard.writeText(text)
   Swal.fire({
     icon: 'success',
-    title: 'คัดลอกลิงก์เรียบร้อย!',
+    title,
     text,
     timer: 1600,
     showConfirmButton: false,
@@ -575,7 +630,7 @@ const openModal = (shop: any = null) => {
       service_type: '',
       package_id: null,
       line_id: '',
-      liff_id: centralLiffId, // กำหนดค่าเริ่มต้นเป็น LIFF กลางให้ร้านใหม่อัตโนมัติ
+      liff_id: centralLiffId,
       url: '',
       line_channel_access_token: '',
       line_channel_secret: '',
@@ -605,10 +660,55 @@ const saveShop = async () => {
   await refresh()
 }
 
-const deleteShop = async (id: number) => {
-  if (!confirm('ยืนยันการลบร้านค้านี้?')) return
-  await $fetch(`${apiBase}/super-admin/shops/${id}`, { method: 'DELETE', headers: authHeaders.value })
+// ลบร้านค้าแบบถามยืนยัน 2 ขั้นตอนป้องกันการกดพลาด
+const deleteShop = async (shop: any) => {
+  const firstStep = await Swal.fire({
+    title: `ต้องการลบร้าน "${shop.name}" ใช่หรือไม่?`,
+    text: 'ข้อมูลบริการ พนักงาน คิวลูกค้า และบัญชี Admin ของร้านนี้จะถูกลบทั้งหมดและไม่สามารถกู้คืนได้',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#e11d48',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'ดำเนินการต่อ',
+    cancelButtonText: 'ยกเลิก',
+  })
+
+  if (!firstStep.isConfirmed) return
+
+  const secondStep = await Swal.fire({
+    title: 'ยืนยันการลบอีกครั้ง',
+    html: `<p class="text-sm text-slate-600 mb-2">พิมพ์ชื่อร้าน <strong>${shop.name}</strong> ด้านล่างเพื่อยืนยันการลบถาวร</p>`,
+    input: 'text',
+    inputPlaceholder: shop.name,
+    icon: 'error',
+    showCancelButton: true,
+    confirmButtonColor: '#dc2626',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'ยืนยันลบร้านค้าถาวร',
+    cancelButtonText: 'ยกเลิก',
+    preConfirm: (val) => {
+      if ((val || '').trim() !== shop.name.trim()) {
+        Swal.showValidationMessage('ชื่อร้านที่พิมพ์ไม่ตรงกัน กรุณาลองใหม่')
+        return false
+      }
+      return true
+    },
+  })
+
+  if (!secondStep.isConfirmed) return
+
+  await $fetch(`${apiBase}/super-admin/shops/${shop.id}`, {
+    method: 'DELETE',
+    headers: authHeaders.value,
+  })
   await refresh()
+
+  Swal.fire({
+    icon: 'success',
+    title: 'ลบร้านค้าเรียบร้อยแล้ว',
+    timer: 1500,
+    showConfirmButton: false,
+  })
 }
 
 // จัดการบัญชี User Admin ของร้าน
@@ -617,6 +717,43 @@ const selectedShop = ref<any>(null)
 const shopAdmins = ref<any[]>([])
 const adminError = ref('')
 const adminForm = reactive({ username: '', password: '' })
+const createdPasswordsMap = reactive<Record<string, string>>({})
+const lastCreatedCredentials = ref<{ shopId: number; username: string; password: string } | null>(null)
+
+const STORAGE_KEY = 'super_admin_saved_shop_passwords'
+
+onMounted(() => {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved) Object.assign(createdPasswordsMap, JSON.parse(saved))
+  } catch {}
+})
+
+const savePasswordToLocal = (shopId: number, username: string, password: string) => {
+  const key = `${shopId}:${username}`
+  createdPasswordsMap[key] = password
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(createdPasswordsMap))
+  } catch {}
+}
+
+const getSavedPassword = (username: string) => {
+  if (!selectedShop.value) return ''
+  return createdPasswordsMap[`${selectedShop.value.id}:${username}`] || ''
+}
+
+const makeRandomPassword = () => {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
+  let pass = ''
+  for (let i = 0; i < 8; i++) {
+    pass += chars.charAt(Math.floor(Math.random() * chars.length))
+  }
+  return pass
+}
+
+const generateRandomPassword = () => {
+  adminForm.password = makeRandomPassword()
+}
 
 const openAdminModal = async (shop: any) => {
   selectedShop.value = shop
@@ -636,15 +773,26 @@ const fetchShopAdmins = async (shopId: number) => {
 const createShopAdmin = async () => {
   adminError.value = ''
   try {
+    const username = adminForm.username.trim()
+    const password = adminForm.password
+
     await $fetch(`${apiBase}/super-admin/user-admins`, {
       method: 'POST',
       headers: authHeaders.value,
       body: {
         shop_id: selectedShop.value.id,
-        username: adminForm.username,
-        password: adminForm.password
+        username,
+        password
       }
     })
+
+    savePasswordToLocal(selectedShop.value.id, username, password)
+    lastCreatedCredentials.value = {
+      shopId: selectedShop.value.id,
+      username,
+      password,
+    }
+
     adminForm.username = ''
     adminForm.password = ''
     await fetchShopAdmins(selectedShop.value.id)
@@ -653,8 +801,125 @@ const createShopAdmin = async () => {
   }
 }
 
+const resetAdminPassword = async (admin: any) => {
+  const suggested = makeRandomPassword()
+  const { value: newPassword, isConfirmed } = await Swal.fire({
+    title: `ตั้งรหัสผ่านใหม่ให้ "${admin.username}"`,
+    input: 'text',
+    inputValue: suggested,
+    inputLabel: 'กำหนดรหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)',
+    showCancelButton: true,
+    confirmButtonColor: '#059669',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'บันทึกและคัดลอกส่งลูกค้า',
+    cancelButtonText: 'ยกเลิก',
+    inputValidator: (val) => {
+      if (!val || val.trim().length < 6) {
+        return 'กรุณากรอกรหัสผ่านอย่างน้อย 6 ตัวอักษร'
+      }
+      return null
+    },
+  })
+
+  if (!isConfirmed || !newPassword) return
+
+  const cleanPass = newPassword.trim()
+  try {
+    await $fetch(`${apiBase}/super-admin/user-admins/${admin.id}`, {
+      method: 'PATCH',
+      headers: authHeaders.value,
+      body: { password: cleanPass },
+    })
+
+    savePasswordToLocal(selectedShop.value.id, admin.username, cleanPass)
+    lastCreatedCredentials.value = {
+      shopId: selectedShop.value.id,
+      username: admin.username,
+      password: cleanPass,
+    }
+    await copyAdminCredentials(admin.username, cleanPass)
+  } catch {
+    // กรณี Backend ยังไม่มี PATCH /super-admin/user-admins/:id ให้สร้างใหม่แทน
+    await $fetch(`${apiBase}/super-admin/user-admins/${admin.id}`, {
+      method: 'DELETE',
+      headers: authHeaders.value,
+    })
+    await $fetch(`${apiBase}/super-admin/user-admins`, {
+      method: 'POST',
+      headers: authHeaders.value,
+      body: {
+        shop_id: selectedShop.value.id,
+        username: admin.username,
+        password: cleanPass,
+      },
+    })
+    savePasswordToLocal(selectedShop.value.id, admin.username, cleanPass)
+    lastCreatedCredentials.value = {
+      shopId: selectedShop.value.id,
+      username: admin.username,
+      password: cleanPass,
+    }
+    await fetchShopAdmins(selectedShop.value.id)
+    await copyAdminCredentials(admin.username, cleanPass)
+  }
+}
+
+const copyOrPromptPassword = async (admin: any) => {
+  const savedPass = getSavedPassword(admin.username)
+  if (savedPass) {
+    await copyAdminCredentials(admin.username, savedPass)
+    return
+  }
+
+  const res = await Swal.fire({
+    title: 'ยังไม่มีรหัสผ่านของบัญชีนี้ในเครื่อง',
+    text: 'บัญชีเก่าถูกเข้ารหัสไว้ในฐานข้อมูล ต้องการตั้งรหัสผ่านใหม่เพื่อคัดลอกส่งลูกค้าเลยหรือไม่?',
+    icon: 'info',
+    showCancelButton: true,
+    confirmButtonColor: '#4f46e5',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'ตั้งรหัสผ่านใหม่เลย',
+    cancelButtonText: 'คัดลอกเฉพาะ Username',
+  })
+
+  if (res.isConfirmed) {
+    await resetAdminPassword(admin)
+  } else if (res.dismiss === Swal.DismissReason.cancel) {
+    await copyAdminCredentials(admin.username)
+  }
+}
+
+const copyAdminCredentials = async (username: string, password?: string) => {
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  const loginUrl = `${origin}/admin/login`
+  const shopName = selectedShop.value?.name || '-'
+
+  const message = password
+    ? `ข้อมูลเข้าสู่ระบบจัดการร้าน: ${shopName}\nลิงก์เข้าสู่ระบบ: ${loginUrl}\nUsername: ${username}\nPassword: ${password}`
+    : `ข้อมูลเข้าสู่ระบบจัดการร้าน: ${shopName}\nลิงก์เข้าสู่ระบบ: ${loginUrl}\nUsername: ${username}`
+
+  await navigator.clipboard.writeText(message)
+  Swal.fire({
+    icon: 'success',
+    title: password ? 'คัดลอก User & Password แล้ว!' : 'คัดลอกลิงก์และ Username แล้ว!',
+    text: 'สามารถนำไปวางส่งให้ลูกค้าในแชทได้ทันที',
+    timer: 1800,
+    showConfirmButton: false,
+  })
+}
+
 const deleteShopAdmin = async (adminId: number) => {
-  if (!confirm('ลบบัญชี Admin นี้?')) return
+  const res = await Swal.fire({
+    title: 'ยืนยันลบบัญชี Admin นี้?',
+    icon: 'warning',
+    showCancelButton: true,
+    confirmButtonColor: '#e11d48',
+    cancelButtonColor: '#64748b',
+    confirmButtonText: 'ลบบัญชี',
+    cancelButtonText: 'ยกเลิก',
+  })
+  if (!res.isConfirmed) return
+
   await $fetch(`${apiBase}/super-admin/user-admins/${adminId}`, {
     method: 'DELETE',
     headers: authHeaders.value

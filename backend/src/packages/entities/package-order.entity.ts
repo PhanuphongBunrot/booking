@@ -32,6 +32,15 @@ export class PackageOrder {
   @Column({ type: 'decimal', precision: 10, scale: 2 })
   amount: number;
 
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  payment_channel: string | null; // 'promptpay' | 'card' | 'transfer'
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  fee_amount: number | null; // ค่าธรรมเนียม + VAT ที่ Omise หักจริง (บาท)
+
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
+  net_amount: number | null; // ยอดเงินเข้าบัญชีจริงหลังหักค่าธรรมเนียม (บาท)
+
   @Column({ type: 'text', nullable: true })
   slip_url: string | null;
 

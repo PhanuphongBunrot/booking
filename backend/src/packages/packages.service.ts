@@ -75,8 +75,25 @@ export class PackagesService {
     });
   }
 
-  // อนุมัติคำขอ (ใช้ร่วมกันทั้ง Super Admin กดอนุมัติ และ Omise ปลดล็อกอัตโนมัติ)
-  async approveOrder(orderId: number) {
+  // ดึงข้อมูล Charge จาก Omise API (กรณีไม่ได้ส่ง charge object เข้ามาใน approveOrder)
+  private async fetchOmiseChargeById(chargeId: string): Promise<any | null> {
+    const secretKey = process.env.OMISE_SECRET_KEY;
+    if (!secretKey || !chargeId) return null;
+
+    try {
+      const auth = Buffer.from(`${secretKey}:`).toString('base64');
+      const res = await fetch(`https://api.omise.co/charges/${chargeId}`, {
+        headers: { Authorization: `Basic ${auth}` },
+      });
+      if (!res.ok) return null;
+      return await res.json();
+    } catch {
+      return null;
+    }
+  }
+
+  // อนุมัติคำขอ (รองรับทั้ง Super Admin กดอนุมัติ และ Omise บันทึกยอดสุทธิจริง)
+  async approveOrder(orderId: number, omiseCharge?: any) {
     const order = await this.orderRepo.findOne({
       where: { id: orderId },
       relations: { package: true, shop: true },
@@ -108,6 +125,32 @@ export class PackagesService {
     shop.package_id = order.package_id;
     shop.package_expired_at = newExpiredAt;
     await this.shopRepo.save(shop);
+
+    // ตรวจสอบว่าเป็นรายการจาก Omise หรือโอนแนบสลิป
+    let charge = omiseCharge;
+    if (!charge && order.admin_note?.startsWith('omise:')) {
+      const chargeId = order.admin_note.replace('omise:', '').trim();
+      charge = await this.fetchOmiseChargeById(chargeId);
+    }
+
+    if (charge) {
+      const grossBaht = Number(order.amount || 0);
+      const feeSatang = Number(charge.fee || 0) + Number(charge.fee_vat || 0);
+      const feeBaht = Number((feeSatang / 100).toFixed(2));
+      const netBaht =
+        charge.net !== undefined && charge.net !== null
+          ? Number((Number(charge.net) / 100).toFixed(2))
+          : Number(Math.max(0, grossBaht - feeBaht).toFixed(2));
+
+      order.payment_channel =
+        charge.source?.type === 'promptpay' ? 'promptpay' : 'card';
+      order.fee_amount = feeBaht;
+      order.net_amount = netBaht;
+    } else if (order.slip_url) {
+      order.payment_channel = 'transfer';
+      order.fee_amount = 0;
+      order.net_amount = Number(order.amount || 0);
+    }
 
     order.status = 'approved';
     order.admin_note = null;
@@ -143,7 +186,7 @@ export class PackagesService {
     });
   }
 
-  // สร้างออเดอร์แบบแนบสลิป (เผื่อยังต้องการเก็บไว้สำรอง)
+  // สร้างออเดอร์แบบแนบสลิป
   async createOrder(
     shopId: number,
     packageId: number,
@@ -166,6 +209,7 @@ export class PackagesService {
       shop_id: shopId,
       package_id: packageId,
       amount,
+      payment_channel: 'transfer',
       slip_url: slipUrl,
       status: 'pending',
     });
@@ -174,7 +218,12 @@ export class PackagesService {
   }
 
   // สร้างออเดอร์ชำระเงินอัตโนมัติผ่าน Omise (PromptPay QR / บัตรเครดิต)
-  async createOmiseOrder(shopId: number, packageId: number, amount: number) {
+  async createOmiseOrder(
+    shopId: number,
+    packageId: number,
+    amount: number,
+    channel?: 'promptpay' | 'card',
+  ) {
     const pkg = await this.packageRepo.findOneBy({ id: packageId });
     if (!pkg || !pkg.is_active) {
       throw new NotFoundException('ไม่พบแพ็คเกจที่เลือกหรือแพ็คเกจปิดใช้งานอยู่');
@@ -196,7 +245,8 @@ export class PackagesService {
       shop_id: shopId,
       package_id: packageId,
       amount,
-      slip_url: null as any,
+      payment_channel: channel || null,
+      slip_url: null,
       status: 'pending',
     });
 

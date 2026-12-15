@@ -125,10 +125,12 @@ export class PackagesController {
     @Body() body: { package_id: number; amount: number },
   ) {
     const shopId = req.user.shop_id;
+    // [จุดที่ 1] ระบุช่องทาง 'promptpay' ตอนสร้างออเดอร์
     const order = await this.packagesService.createOmiseOrder(
       shopId,
       Number(body.package_id),
       Number(body.amount),
+      'promptpay',
     );
 
     const charge = await this.omisePaymentService.createPromptPayCharge(
@@ -153,10 +155,12 @@ export class PackagesController {
     @Body() body: { package_id: number; amount: number; token: string },
   ) {
     const shopId = req.user.shop_id;
+    // [จุดที่ 2] ระบุช่องทาง 'card' ตอนสร้างออเดอร์
     const order = await this.packagesService.createOmiseOrder(
       shopId,
       Number(body.package_id),
       Number(body.amount),
+      'card',
     );
 
     const charge = await this.omisePaymentService.createCardCharge(
@@ -169,7 +173,8 @@ export class PackagesController {
     await this.packagesService.attachOmiseCharge(order.id, charge.charge_id);
 
     if (charge.status === 'successful') {
-      await this.packagesService.approveOrder(order.id).catch(() => null);
+      // [จุดที่ 3] ส่ง charge เข้าไปเพื่อบันทึก fee และ net_amount จริง
+      await this.packagesService.approveOrder(order.id, charge).catch(() => null);
     }
 
     return {
@@ -190,7 +195,8 @@ export class PackagesController {
       const charge = await this.omisePaymentService.retrieveCharge(chargeId);
 
       if (charge.status === 'successful') {
-        const approved = await this.packagesService.approveOrder(order.id);
+        // [จุดที่ 4] ส่ง charge เข้าไปเพื่อบันทึก fee และ net_amount จริง
+        const approved = await this.packagesService.approveOrder(order.id, charge);
         return { status: approved.status };
       }
       if (charge.status === 'failed' || charge.status === 'expired') {
@@ -211,7 +217,8 @@ export class PackagesController {
       if (verifiedCharge.status === 'successful') {
         const orderId = Number(verifiedCharge.metadata?.order_id);
         if (orderId) {
-          await this.packagesService.approveOrder(orderId).catch(() => null);
+          // [จุดที่ 5] ส่ง verifiedCharge เข้าไปเพื่อบันทึก fee และ net_amount จริง
+          await this.packagesService.approveOrder(orderId, verifiedCharge).catch(() => null);
         }
       }
     }
