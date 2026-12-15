@@ -3,7 +3,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
         <h1 class="text-xl sm:text-2xl font-bold text-slate-800">จัดการแพ็คเกจ & สิทธิ์เมนูร้านค้า</h1>
-        <p class="text-xs sm:text-sm text-slate-500 mt-1">สร้างแพ็คเกจ กำหนดระยะเวลาใช้งาน และเลือกเมนูหลักที่อนุญาตให้ร้านค้าใช้งานได้</p>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">สร้างแพ็คเกจ กำหนดระยะเวลาใช้งาน ป้ายแนะนำ และเลือกสิทธิ์ที่อนุญาตให้ร้านค้าใช้งานได้</p>
       </div>
       <button
         @click="openPackageModal()"
@@ -15,12 +15,22 @@
 
     <div v-if="loading" class="text-center py-12 text-slate-400 text-sm">กำลังโหลดข้อมูลแพ็คเกจ...</div>
 
-    <div v-else-if="packages.length" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+    <div v-else-if="packages.length" class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
       <div
         v-for="pkg in packages"
         :key="pkg.id"
-        class="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 flex flex-col justify-between gap-4"
+        class="relative rounded-2xl border p-5 flex flex-col justify-between gap-4 transition"
+        :class="getThemeStyle(parseMeta(pkg.description).theme).card"
       >
+        <!-- ป้ายแนะนำลอยด้านบนการ์ด (ถ้าตั้งค่าไว้) -->
+        <div
+          v-if="parseMeta(pkg.description).badge"
+          class="absolute -top-3 right-4 px-3 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs"
+          :class="getThemeStyle(parseMeta(pkg.description).theme).badge"
+        >
+          ★ {{ parseMeta(pkg.description).badge }}
+        </div>
+
         <div class="space-y-4">
           <div>
             <div class="flex flex-wrap items-center gap-2">
@@ -38,11 +48,11 @@
                 ทดลองใช้ฟรี
               </span>
             </div>
-            <p class="text-xs text-slate-500 mt-1">{{ pkg.description || 'ไม่มีคำอธิบายแพ็คเกจ' }}</p>
+            <p class="text-xs text-slate-500 mt-1">{{ parseMeta(pkg.description).text || 'ไม่มีคำอธิบายแพ็คเกจ' }}</p>
           </div>
 
-          <div class="bg-slate-50 rounded-xl p-3 border border-slate-100">
-            <span class="text-2xl font-extrabold text-indigo-600">
+          <div class="rounded-xl p-3 border" :class="getThemeStyle(parseMeta(pkg.description).theme).priceBox">
+            <span class="text-2xl font-extrabold" :class="getThemeStyle(parseMeta(pkg.description).theme).priceText">
               {{ Number(pkg.price_monthly) === 0 ? 'ฟรี' : `฿${Number(pkg.price_monthly).toLocaleString()}` }}
             </span>
             <span class="text-xs text-slate-500"> / {{ pkg.duration_days || 30 }} วัน</span>
@@ -69,7 +79,7 @@
             @click="openPackageModal(pkg)"
             class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-semibold cursor-pointer"
           >
-            แก้ไขสิทธิ์เมนู
+            แก้ไขแพ็คเกจ
           </button>
           <button @click="deletePackage(pkg)" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold cursor-pointer">
             ลบ
@@ -115,14 +125,38 @@
             </div>
           </div>
 
+          <!-- ตั้งค่าความโดดเด่น: ป้ายแนะนำ + ธีมสีการ์ด -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-indigo-50/50 p-3 rounded-xl border border-indigo-100">
+            <div>
+              <label class="block text-xs font-bold text-indigo-900 mb-1">ป้ายแนะนำพิเศษ (ไม่บังคับ)</label>
+              <input
+                v-model="form.badge"
+                placeholder="เช่น แนะนำ, ยอดนิยม, คุ้มที่สุด"
+                class="w-full bg-white border border-slate-200 rounded-xl p-2 text-xs outline-none focus:border-indigo-500"
+              />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-indigo-900 mb-1">สไตล์การ์ดแพ็คเกจ</label>
+              <select
+                v-model="form.theme"
+                class="w-full bg-white border border-slate-200 rounded-xl p-2 text-xs outline-none focus:border-indigo-500"
+              >
+                <option value="default">มาตรฐาน (สีขาวเรียบ)</option>
+                <option value="indigo">โดดเด่น / แนะนำ (กรอบม่วง-น้ำเงิน)</option>
+                <option value="emerald">คุ้มค่า (กรอบเขียวมรกต)</option>
+                <option value="amber">พรีเมียม / VIP (กรอบทอง-ส้ม)</option>
+              </select>
+            </div>
+          </div>
+
           <div>
             <label class="block font-semibold text-slate-700 mb-1">คำอธิบายแพ็คเกจ</label>
-            <input v-model="form.description" placeholder="รายละเอียดแพ็คเกจ" class="w-full border border-slate-200 rounded-xl p-2.5 outline-none focus:border-indigo-500" />
+            <input v-model="form.description" placeholder="เช่น เหมาะสำหรับร้านเริ่มต้น ครบทุกฟังก์ชันหลัก" class="w-full border border-slate-200 rounded-xl p-2.5 outline-none focus:border-indigo-500" />
           </div>
 
           <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/70 space-y-2.5">
             <div class="flex items-center justify-between pb-1 border-b border-slate-200/70">
-              <p class="text-xs font-bold text-slate-700">เลือกเมนูหลักที่เปิดให้ร้านค้าใช้งาน</p>
+              <p class="text-xs font-bold text-slate-700">เลือกสิทธิ์เมนูและฟีเจอร์ที่เปิดให้ร้านค้าใช้งาน</p>
               <button type="button" @click="toggleAllMenus" class="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer">
                 เลือกทั้งหมด / ล้างทั้งหมด
               </button>
@@ -174,12 +208,65 @@ const form = reactive({
   id: null as number | null,
   name: '',
   description: '',
+  badge: '',
+  theme: 'default',
   price_monthly: 0,
   duration_days: 30,
   is_trial: false,
   allowed_menus: ADMIN_MENUS.map((m) => m.key),
   is_active: true,
 })
+
+// แปลงข้อมูล description ให้รองรับทั้งข้อความธรรมดาเดิม และ JSON ที่มี badge + theme
+const parseMeta = (raw?: string) => {
+  if (!raw) return { text: '', badge: '', theme: 'default' }
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object' && 'text' in parsed) {
+      return {
+        text: parsed.text || '',
+        badge: parsed.badge || '',
+        theme: parsed.theme || 'default',
+      }
+    }
+  } catch {
+    // เป็นข้อความธรรมดาเดิม
+  }
+  return { text: raw, badge: '', theme: 'default' }
+}
+
+const getThemeStyle = (theme: string) => {
+  switch (theme) {
+    case 'indigo':
+      return {
+        card: 'bg-gradient-to-b from-indigo-50/70 via-white to-white border-indigo-400 ring-2 ring-indigo-500/15 shadow-md',
+        badge: 'bg-indigo-600 text-white',
+        priceBox: 'bg-indigo-50/80 border-indigo-100',
+        priceText: 'text-indigo-700',
+      }
+    case 'emerald':
+      return {
+        card: 'bg-gradient-to-b from-emerald-50/70 via-white to-white border-emerald-400 ring-2 ring-emerald-500/15 shadow-md',
+        badge: 'bg-emerald-600 text-white',
+        priceBox: 'bg-emerald-50/80 border-emerald-100',
+        priceText: 'text-emerald-700',
+      }
+    case 'amber':
+      return {
+        card: 'bg-gradient-to-b from-amber-50/80 via-white to-white border-amber-400 ring-2 ring-amber-500/15 shadow-md',
+        badge: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white',
+        priceBox: 'bg-amber-50/80 border-amber-100',
+        priceText: 'text-amber-700',
+      }
+    default:
+      return {
+        card: 'bg-white border-slate-200/80 shadow-xs',
+        badge: 'bg-slate-800 text-white',
+        priceBox: 'bg-slate-50 border-slate-100',
+        priceText: 'text-indigo-600',
+      }
+  }
+}
 
 const toggleAllMenus = () => {
   form.allowed_menus = form.allowed_menus.length === ADMIN_MENUS.length ? [] : ADMIN_MENUS.map((m) => m.key)
@@ -200,9 +287,12 @@ onMounted(fetchPackages)
 
 const openPackageModal = (pkg?: any) => {
   if (pkg) {
+    const meta = parseMeta(pkg.description)
     form.id = pkg.id
     form.name = pkg.name
-    form.description = pkg.description || ''
+    form.description = meta.text
+    form.badge = meta.badge
+    form.theme = meta.theme
     form.price_monthly = Number(pkg.price_monthly)
     form.duration_days = Number(pkg.duration_days || 30)
     form.is_trial = Boolean(pkg.is_trial)
@@ -212,6 +302,8 @@ const openPackageModal = (pkg?: any) => {
     form.id = null
     form.name = ''
     form.description = ''
+    form.badge = ''
+    form.theme = 'default'
     form.price_monthly = 0
     form.duration_days = 30
     form.is_trial = false
@@ -224,9 +316,15 @@ const openPackageModal = (pkg?: any) => {
 const savePackage = async () => {
   saving.value = true
   try {
+    // บันทึกคำอธิบาย + ป้ายแนะนำ + ธีมสี ลงใน description
+    const packedDescription =
+      form.badge || form.theme !== 'default'
+        ? JSON.stringify({ text: form.description, badge: form.badge.trim(), theme: form.theme })
+        : form.description
+
     const payload = {
       name: form.name,
-      description: form.description,
+      description: packedDescription,
       price_monthly: form.price_monthly,
       duration_days: form.duration_days,
       is_trial: form.is_trial,

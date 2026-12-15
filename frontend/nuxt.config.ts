@@ -5,8 +5,8 @@ export default defineNuxtConfig({
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
     public: {
-      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:5000'
-      //apiBase: 'https://61b5-2407-b1c0-dc0-3585-ec0f-c2fa-98b-d5ba.ngrok-free.app'
+      apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:5000',
+     centralLiffId: process.env.NUXT_PUBLIC_CENTRAL_LIFF_ID || '2013191714-TQdkJayP',
     }
   },
   vite: {

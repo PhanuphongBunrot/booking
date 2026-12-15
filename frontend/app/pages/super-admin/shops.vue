@@ -74,7 +74,7 @@
                 <th class="py-3.5 px-4 font-semibold">ร้านค้า</th>
                 <th class="py-3.5 px-4 font-semibold">แพ็คเกจสิทธิ์</th>
                 <th class="py-3.5 px-4 font-semibold">ประเภทบริการ</th>
-                <th class="py-3.5 px-4 font-semibold">ลิงก์หน้าร้าน</th>
+                <th class="py-3.5 px-4 font-semibold">ลิงก์หน้าร้าน & LIFF</th>
                 <th class="py-3.5 px-4 font-semibold">เวลาเปิด - ปิด</th>
                 <th class="py-3.5 px-4 font-semibold">สถานะ LINE / LIFF</th>
                 <th class="py-3.5 px-4 font-semibold text-right">จัดการ</th>
@@ -112,16 +112,27 @@
                   </span>
                 </td>
                 <td class="py-4 px-4">
-                  <a
-                    :href="`/${shop.url}`"
-                    target="_blank"
-                    class="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium text-xs bg-blue-50/70 px-2.5 py-1 rounded-lg hover:underline"
-                  >
-                    <span>/{{ shop.url }}</span>
-                    <svg width="12" height="12" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                      <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-                    </svg>
-                  </a>
+                  <div class="flex flex-col items-start gap-1.5">
+                    <a
+                      :href="`/${shop.url}`"
+                      target="_blank"
+                      class="inline-flex items-center gap-1 text-blue-600 hover:text-blue-700 font-medium text-xs bg-blue-50/70 px-2.5 py-1 rounded-lg hover:underline"
+                    >
+                      <span>/{{ shop.url }}</span>
+                      <svg width="12" height="12" class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                      </svg>
+                    </a>
+
+                    <button
+                      type="button"
+                      @click="copyShopLiffUrl(shop)"
+                      class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/70 px-2 py-0.5 rounded-md transition cursor-pointer"
+                      title="คัดลอกลิงก์ LIFF สำหรับใส่ใน LINE Rich Menu"
+                    >
+                      <span>คัดลอกลิงก์ LIFF</span>
+                    </button>
+                  </div>
                 </td>
                 <td class="py-4 px-4 text-slate-600 text-xs font-medium">{{ shop.open_time }} - {{ shop.close_time }}</td>
                 <td class="py-4 px-4">
@@ -139,10 +150,9 @@
                     </span>
 
                     <span
-                      v-if="shop.liff_id"
-                      class="text-[11px] font-mono text-slate-500 bg-slate-100 px-2 py-0.5 rounded"
+                      class="text-[11px] font-mono text-slate-600 bg-slate-100 px-2 py-0.5 rounded"
                     >
-                      LIFF: {{ shop.liff_id }}
+                      {{ shop.liff_id ? `LIFF: ${shop.liff_id}` : `LIFF กลาง: ${centralLiffId}` }}
                     </span>
                   </div>
                 </td>
@@ -230,9 +240,18 @@
               <span class="text-slate-400 block">เวลาทำการ</span>
               <span class="text-slate-700 font-medium">{{ shop.open_time }} - {{ shop.close_time }}</span>
             </div>
-            <div v-if="shop.liff_id" class="col-span-2">
-              <span class="text-slate-400 block">LIFF ID</span>
-              <span class="font-mono text-slate-700 text-[11px]">{{ shop.liff_id }}</span>
+            <div class="col-span-2 flex items-center justify-between bg-slate-50 p-2 rounded-lg">
+              <div class="min-w-0 pr-2">
+                <span class="text-slate-400 block text-[10px]">LIFF ID ที่ใช้งาน</span>
+                <span class="font-mono text-slate-700 text-[11px] truncate block">{{ shop.liff_id || `${centralLiffId} (LIFF กลาง)` }}</span>
+              </div>
+              <button
+                type="button"
+                @click="copyShopLiffUrl(shop)"
+                class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+              >
+                คัดลอกลิงก์ LIFF
+              </button>
             </div>
           </div>
 
@@ -328,12 +347,48 @@
           </div>
 
           <div class="pt-2 border-t border-slate-100">
-            <p class="font-semibold text-slate-700 mb-3">ตั้งค่าการเชื่อมต่อ LINE OA & LIFF (ใส่ทีหลังได้)</p>
+            <div class="flex items-center justify-between mb-3">
+              <p class="font-semibold text-slate-700">ตั้งค่าการเชื่อมต่อ LINE OA & LIFF</p>
+              <button
+                type="button"
+                @click="form.liff_id = centralLiffId"
+                class="text-[11px] font-semibold text-indigo-600 hover:underline cursor-pointer"
+              >
+                ใช้ LIFF กลางของระบบ
+              </button>
+            </div>
+
             <div class="space-y-3">
               <div>
-                <label class="block font-medium text-slate-600 text-xs mb-1">LINE LIFF ID (สำหรับดึง User ID อัตโนมัติ)</label>
-                <input v-model="form.liff_id" class="w-full border border-slate-200 rounded-xl p-2.5 font-mono text-xs outline-none focus:border-blue-500" placeholder="เช่น 2013158328-YGzvEMHT" />
+                <label class="block font-medium text-slate-600 text-xs mb-1">
+                  LINE LIFF ID (ค่าเริ่มต้นใช้ LIFF กลาง: <span class="font-mono text-indigo-600">{{ centralLiffId }}</span>)
+                </label>
+                <input v-model="form.liff_id" class="w-full border border-slate-200 rounded-xl p-2.5 font-mono text-xs outline-none focus:border-blue-500" :placeholder="centralLiffId" />
               </div>
+
+              <!-- พรีวิว Endpoint URL และลิงก์ LIFF ประจำร้าน -->
+              <div v-if="form.url" class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3 space-y-1.5 text-xs">
+                <p class="font-bold text-emerald-900">ลิงก์ LIFF ประจำร้านนี้ (สำหรับใส่ใน LINE Rich Menu):</p>
+                <div class="flex items-center gap-2">
+                  <input
+                    type="text"
+                    readonly
+                    :value="previewShopLiffUrl"
+                    class="flex-1 bg-white border border-emerald-200 rounded-lg px-2.5 py-1.5 font-mono text-[11px] text-slate-700 outline-none"
+                  />
+                  <button
+                    type="button"
+                    @click="copyText(previewShopLiffUrl)"
+                    class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+                  >
+                    คัดลอก
+                  </button>
+                </div>
+                <p class="text-[11px] text-emerald-700">
+                  Endpoint URL กลางใน LINE Developers: <span class="font-mono font-semibold">{{ centralEndpointUrl }}</span>
+                </p>
+              </div>
+
               <div>
                 <label class="block font-medium text-slate-600 text-xs mb-1">LINE Channel Access Token</label>
                 <textarea v-model="form.line_channel_access_token" rows="2" class="w-full border border-slate-200 rounded-xl p-2.5 font-mono text-xs outline-none focus:border-blue-500"></textarea>
@@ -412,6 +467,8 @@
 </template>
 
 <script setup lang="ts">
+import Swal from 'sweetalert2'
+
 definePageMeta({
   layout: 'super-admin',
   middleware: 'super-admin-auth'
@@ -419,6 +476,7 @@ definePageMeta({
 
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase || 'http://localhost:5000'
+const centralLiffId = (config.public.centralLiffId as string) || '200xxxxxxx-xxxxxxxx'
 const token = useCookie('super_admin_token')
 const router = useRouter()
 
@@ -434,6 +492,36 @@ const [{ data: shops, refresh, error }, { data: packages }] = await Promise.all(
 const getPackageName = (packageId?: number | null) => {
   if (!packageId || !packages.value?.length) return ''
   return packages.value.find((p: any) => p.id === packageId)?.name || ''
+}
+
+// Endpoint URL กลางสำหรับนำไปใส่ใน LINE Developers
+const centralEndpointUrl = computed(() => {
+  if (typeof window !== 'undefined') {
+    return `${window.location.origin}/liff`
+  }
+  return 'https://yourdomain.com/liff'
+})
+
+// สร้างลิงก์ LIFF ประจำร้าน (ใช้ LIFF ID ของร้าน ถ้าไม่มีใช้ LIFF กลาง)
+const buildShopLiffUrl = (shopSlug: string, customLiffId?: string) => {
+  const liffId = customLiffId?.trim() || centralLiffId
+  return `https://liff.line.me/${liffId}?shop=${encodeURIComponent(shopSlug.trim())}`
+}
+
+const copyText = async (text: string) => {
+  await navigator.clipboard.writeText(text)
+  Swal.fire({
+    icon: 'success',
+    title: 'คัดลอกลิงก์เรียบร้อย!',
+    text,
+    timer: 1600,
+    showConfirmButton: false,
+  })
+}
+
+const copyShopLiffUrl = (shop: any) => {
+  const link = buildShopLiffUrl(shop.url, shop.liff_id)
+  copyText(link)
 }
 
 watchEffect(() => {
@@ -461,6 +549,8 @@ const form = reactive({
   close_time: '20:00'
 })
 
+const previewShopLiffUrl = computed(() => buildShopLiffUrl(form.url, form.liff_id))
+
 const openModal = (shop: any = null) => {
   if (shop) {
     isEditing.value = true
@@ -470,7 +560,7 @@ const openModal = (shop: any = null) => {
       service_type: shop.service_type || '',
       package_id: shop.package_id ?? shop.package?.id ?? null,
       line_id: shop.line_id || '',
-      liff_id: shop.liff_id || '',
+      liff_id: shop.liff_id || centralLiffId,
       url: shop.url || '',
       line_channel_access_token: shop.line_channel_access_token || '',
       line_channel_secret: shop.line_channel_secret || '',
@@ -485,7 +575,7 @@ const openModal = (shop: any = null) => {
       service_type: '',
       package_id: null,
       line_id: '',
-      liff_id: '',
+      liff_id: centralLiffId, // กำหนดค่าเริ่มต้นเป็น LIFF กลางให้ร้านใหม่อัตโนมัติ
       url: '',
       line_channel_access_token: '',
       line_channel_secret: '',
@@ -505,7 +595,7 @@ const saveShop = async () => {
   const payload = {
     ...form,
     package_id: form.package_id ? Number(form.package_id) : null,
-    liff_id: form.liff_id?.trim() || '',
+    liff_id: form.liff_id?.trim() || centralLiffId,
     line_channel_access_token: form.line_channel_access_token?.trim() || '',
     line_channel_secret: form.line_channel_secret?.trim() || ''
   }

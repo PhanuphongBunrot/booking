@@ -57,20 +57,29 @@
 
         <div v-if="loading" class="text-center py-12 text-slate-400 text-sm">กำลังโหลดรายการแพ็คเกจ...</div>
 
-        <div v-else class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div v-else class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
           <div
             v-for="pkg in activePackages"
             :key="pkg.id"
-            class="bg-white rounded-2xl border p-5 flex flex-col justify-between gap-5 transition"
+            class="relative rounded-2xl border p-5 flex flex-col justify-between gap-5 transition"
             :class="isCurrentPackage(pkg.id)
-              ? 'border-emerald-400 ring-2 ring-emerald-500/15 shadow-sm'
-              : 'border-slate-200/80 shadow-xs hover:border-indigo-300'"
+              ? 'bg-white border-emerald-500 ring-2 ring-emerald-500/20 shadow-sm'
+              : getThemeStyle(parseMeta(pkg.description).theme).card"
           >
+            <!-- ป้ายแนะนำลอยมุมขวาบน -->
+            <div
+              v-if="parseMeta(pkg.description).badge"
+              class="absolute -top-3 right-4 px-3 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs"
+              :class="getThemeStyle(parseMeta(pkg.description).theme).badge"
+            >
+              ★ {{ parseMeta(pkg.description).badge }}
+            </div>
+
             <div class="space-y-4">
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <h3 class="text-lg font-extrabold text-slate-800">{{ pkg.name }}</h3>
-                  <p class="text-xs text-slate-500 mt-0.5">{{ pkg.description || 'แพ็คเกจสำหรับจัดการร้านค้า' }}</p>
+                  <p class="text-xs text-slate-500 mt-0.5">{{ parseMeta(pkg.description).text || 'แพ็คเกจสำหรับจัดการร้านค้า' }}</p>
                 </div>
                 <span
                   v-if="isCurrentPackage(pkg.id)"
@@ -81,9 +90,9 @@
               </div>
 
               <!-- ราคา + ส่วนลดวันคงเหลือ (ถ้ามี) -->
-              <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-100 space-y-1">
+              <div class="rounded-xl p-3.5 border space-y-1" :class="getThemeStyle(parseMeta(pkg.description).theme).priceBox">
                 <div class="flex items-baseline gap-1">
-                  <span class="text-2xl font-extrabold text-slate-900">
+                  <span class="text-2xl font-extrabold" :class="getThemeStyle(parseMeta(pkg.description).theme).priceText">
                     {{ Number(pkg.price_monthly) === 0 ? 'ฟรี' : `฿${Number(pkg.price_monthly).toLocaleString()}` }}
                   </span>
                   <span class="text-xs text-slate-500">/ {{ pkg.duration_days || 30 }} วัน</span>
@@ -98,7 +107,7 @@
                 </p>
               </div>
 
-              <!-- สิทธิ์เมนูในแพ็คเกจ -->
+              <!-- สิทธิ์เมนูและฟีเจอร์ในแพ็คเกจ -->
               <ul class="space-y-2 text-xs">
                 <li
                   v-for="m in ADMIN_MENUS"
@@ -149,9 +158,9 @@
                 class="w-full py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 :class="isCurrentPackage(pkg.id)
                   ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-indigo-600 hover:bg-indigo-700 text-white'"
+                  : getThemeStyle(parseMeta(pkg.description).theme).button"
               >
-                {{ isCurrentPackage(pkg.id) ? 'ต่ออายุแพ็คเกจนี้ (+30 วัน)' : 'อัปเกรดเป็นแพ็คเกจนี้' }}
+                {{ isCurrentPackage(pkg.id) ? `ต่ออายุแพ็คเกจนี้ (+${pkg.duration_days || 30} วัน)` : 'อัปเกรดเป็นแพ็คเกจนี้' }}
               </button>
             </div>
           </div>
@@ -311,6 +320,58 @@ const submitting = ref(false)
 const activePackages = computed(() => packages.value.filter((p) => p.is_active))
 const pendingOrder = computed(() => orders.value.find((o) => o.status === 'pending'))
 
+// แปลงข้อมูล description ให้รองรับทั้งข้อความธรรมดาเดิม และ JSON ที่มี badge + theme
+const parseMeta = (raw?: string) => {
+  if (!raw) return { text: '', badge: '', theme: 'default' }
+  try {
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed === 'object' && 'text' in parsed) {
+      return {
+        text: parsed.text || '',
+        badge: parsed.badge || '',
+        theme: parsed.theme || 'default',
+      }
+    }
+  } catch {}
+  return { text: raw, badge: '', theme: 'default' }
+}
+
+const getThemeStyle = (theme: string) => {
+  switch (theme) {
+    case 'indigo':
+      return {
+        card: 'bg-gradient-to-b from-indigo-50/70 via-white to-white border-indigo-400 ring-2 ring-indigo-500/15 shadow-md',
+        badge: 'bg-indigo-600 text-white',
+        priceBox: 'bg-indigo-50/80 border-indigo-100',
+        priceText: 'text-indigo-700',
+        button: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+      }
+    case 'emerald':
+      return {
+        card: 'bg-gradient-to-b from-emerald-50/70 via-white to-white border-emerald-400 ring-2 ring-emerald-500/15 shadow-md',
+        badge: 'bg-emerald-600 text-white',
+        priceBox: 'bg-emerald-50/80 border-emerald-100',
+        priceText: 'text-emerald-700',
+        button: 'bg-emerald-600 hover:bg-emerald-700 text-white',
+      }
+    case 'amber':
+      return {
+        card: 'bg-gradient-to-b from-amber-50/80 via-white to-white border-amber-400 ring-2 ring-amber-500/15 shadow-md',
+        badge: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white',
+        priceBox: 'bg-amber-50/80 border-amber-100',
+        priceText: 'text-amber-700',
+        button: 'bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white',
+      }
+    default:
+      return {
+        card: 'bg-white border-slate-200/80 shadow-xs hover:border-indigo-300',
+        badge: 'bg-slate-800 text-white',
+        priceBox: 'bg-slate-50 border-slate-100',
+        priceText: 'text-slate-900',
+        button: 'bg-indigo-600 hover:bg-indigo-700 text-white',
+      }
+  }
+}
 
 // คำนวณจำนวนวันที่เหลือของแพ็คเกจปัจจุบัน (เทียบเที่ยงคืนตรงทั้งคู่)
 const daysRemaining = computed<number | null>(() => {
@@ -332,7 +393,7 @@ const hasMenuInPackage = (pkg: any, key: string) => {
   return Array.isArray(list) && list.includes(key)
 }
 
-// คำนวณราคาสุทธิแบบ Reset รอบ 30 วัน + หักส่วนลดมูลค่าวันที่เหลือของแพ็คเกจเดิม
+// คำนวณราคาสุทธิแบบ Reset รอบบิลใหม่ + หักส่วนลดมูลค่าวันที่เหลือของแพ็คเกจเดิม
 const calculateNetUpgradePrice = (targetPkg: any) => {
   const newPrice = Number(targetPkg.price_monthly || 0)
   const currentPkg = shop.value?.package
