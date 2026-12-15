@@ -11,7 +11,7 @@
         </div>
       </div>
 
-      <!-- การ์ดสถานะแพ็คเกจปัจจุบันของร้าน -->
+      <!-- 1. การ์ดสถานะแพ็คเกจปัจจุบันของร้าน (แสดงตลอดตามปกติ) -->
       <div class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1.5">
           <div class="flex flex-wrap items-center gap-2">
@@ -44,15 +44,15 @@
         </div>
       </div>
 
-      <!-- รายการแพ็คเกจทั้งหมดให้เลือกอัปเกรด -->
+      <!-- 2. รายการแพ็คเกจทั้งหมดให้เลือกอัปเกรด (ซ่อนแพ็คเกจเริ่มต้น/ฟรีออก) -->
       <div>
         <h2 class="text-base font-bold text-slate-800 mb-3">เลือกแพ็คเกจที่ต้องการ</h2>
 
         <div v-if="loading" class="text-center py-12 text-slate-400 text-sm">กำลังโหลดรายการแพ็คเกจ...</div>
 
-        <div v-else class="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
+        <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pt-2">
           <div
-            v-for="pkg in activePackages"
+            v-for="pkg in displayPackages"
             :key="pkg.id"
             class="relative rounded-2xl border p-5 flex flex-col justify-between gap-5 transition"
             :class="isCurrentPackage(pkg.id)
@@ -86,7 +86,7 @@
               <div class="rounded-xl p-3.5 border space-y-1" :class="getThemeStyle(parseMeta(pkg.description).theme).priceBox">
                 <div class="flex items-baseline gap-1">
                   <span class="text-2xl font-extrabold" :class="getThemeStyle(parseMeta(pkg.description).theme).priceText">
-                    {{ Number(pkg.price_monthly) === 0 ? 'ฟรี' : `฿${Number(pkg.price_monthly).toLocaleString()}` }}
+                    ฿{{ Number(pkg.price_monthly).toLocaleString() }}
                   </span>
                   <span class="text-xs text-slate-500">/ {{ pkg.duration_days || 30 }} วัน</span>
                 </div>
@@ -136,15 +136,6 @@
             <!-- ปุ่มกดเลือก / ต่ออายุ -->
             <div>
               <button
-                v-if="pkg.is_trial || Number(pkg.price_monthly) === 0"
-                disabled
-                class="w-full py-2.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold cursor-not-allowed"
-              >
-                {{ isCurrentPackage(pkg.id) ? 'แพ็คเกจทดลองใช้ปัจจุบัน' : 'สำหรับเปิดร้านใหม่เท่านั้น' }}
-              </button>
-
-              <button
-                v-else
                 type="button"
                 @click="openPaymentModal(pkg)"
                 class="w-full py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-xs transition cursor-pointer"
@@ -370,7 +361,7 @@
             </button>
           </form>
 
-          <!-- เงื่อนไขการให้บริการ & คืนเงิน (จำเป็นสำหรับผ่านการตรวจสอบ Omise Live) -->
+          <!-- เงื่อนไขการให้บริการ & คืนเงิน -->
           <p class="text-[11px] text-slate-400 text-center leading-relaxed pt-1 border-t border-slate-100">
             การชำระค่าแพ็คเกจเป็นการเปิดสิทธิ์ใช้งานระบบตามรอบวันที่กำหนด เมื่อระบบเปิดใช้งานแพ็คเกจแล้วไม่สามารถขอคืนเงินได้ (Non-refundable)
           </p>
@@ -419,18 +410,15 @@ const cardForm = reactive({
   security_code: '',
 })
 
-// ตัวเลือกเดือน 01 - 12 สำหรับ Dropdown
 const monthOptions = Array.from({ length: 12 }, (_, i) => {
   const num = i + 1
   const padded = String(num).padStart(2, '0')
   return { value: num, label: padded }
 })
 
-// ตัวเลือกปี ค.ศ. ตั้งแต่ปีปัจจุบันไปอีก 15 ปี
 const currentYear = new Date().getFullYear()
 const yearOptions = Array.from({ length: 16 }, (_, i) => currentYear + i)
 
-// จัดรูปแบบหมายเลขบัตรเว้นวรรคทีละ 4 ตัว (เช่น 4242 4242 4242 4242)
 const onCardNumberInput = (e: Event) => {
   const target = e.target as HTMLInputElement
   const digits = target.value.replace(/\D/g, '').slice(0, 16)
@@ -439,7 +427,6 @@ const onCardNumberInput = (e: Event) => {
   target.value = formatted
 }
 
-// บังคับรับเฉพาะตัวเลขในช่อง CVV
 const onCvvInput = (e: Event) => {
   const target = e.target as HTMLInputElement
   const digits = target.value.replace(/\D/g, '').slice(0, 4)
@@ -447,7 +434,12 @@ const onCvvInput = (e: Event) => {
   target.value = digits
 }
 
-const activePackages = computed(() => packages.value.filter((p) => p.is_active))
+// แสดงเฉพาะแพ็คเกจที่เปิดใช้งาน และไม่แสดงแพ็คเกจเริ่มต้น/ฟรี (ราคา 0 หรือ is_trial)
+const displayPackages = computed(() =>
+  packages.value.filter(
+    (p) => p.is_active && !p.is_trial && Number(p.price_monthly) > 0
+  )
+)
 
 const parseMeta = (raw?: string) => {
   if (!raw) return { text: '', badge: '', theme: 'default' }
@@ -675,7 +667,6 @@ const closePaymentModal = () => {
   selectedPkg.value = null
 }
 
-// โหลดสคริปต์ Omise.js อัตโนมัติหากยังไม่ได้โหลดในหน้าเว็บ
 const loadOmiseScript = (): Promise<any> => {
   return new Promise((resolve, reject) => {
     if ((window as any).Omise) {

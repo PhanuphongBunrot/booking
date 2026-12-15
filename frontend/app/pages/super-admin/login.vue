@@ -141,7 +141,7 @@ const handleLogin = async () => {
       body: form,
     })
     tokenCookie.value = res.access_token
-    router.push('/super-admin/shops')
+    router.push('/super-admin/dashboard')
   } catch (err: any) {
     errorMsg.value = err?.data?.message || 'เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่'
   } finally {

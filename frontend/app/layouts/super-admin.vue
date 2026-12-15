@@ -21,6 +21,25 @@
           จัดการระบบส่วนกลาง
         </p>
 
+        <!-- เมนู 0: ภาพรวมระบบ (Dashboard) -->
+        <NuxtLink
+          to="/super-admin/dashboard"
+          class="group flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all"
+          :class="isMenuActive('/super-admin/dashboard')
+            ? 'bg-indigo-600 text-white font-semibold shadow-sm'
+            : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'"
+        >
+          <div
+            class="w-8 h-8 rounded-lg flex items-center justify-center transition shrink-0"
+            :class="isMenuActive('/super-admin/dashboard') ? 'bg-indigo-500 text-white' : 'bg-slate-800 text-slate-400 group-hover:text-white'"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+            </svg>
+          </div>
+          <span class="truncate">Dashboard</span>
+        </NuxtLink>
+
         <!-- เมนู 1: จัดการร้านค้า & สร้างร้าน -->
         <NuxtLink
           to="/super-admin/shops"
@@ -77,7 +96,7 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
-            <span class="truncate">อนุมัติสลิป & อัปเกรด</span>
+            <span class="truncate">ประวัติชำระเงิน & อัปเกรด</span>
           </div>
 
           <span
@@ -129,6 +148,19 @@
       <!-- แถบเมนูแนวนอนบนมือถือ -->
       <nav class="flex items-center gap-2 px-4 pb-2.5 overflow-x-auto no-scrollbar">
         <NuxtLink
+          to="/super-admin/dashboard"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5"
+          :class="isMenuActive('/super-admin/dashboard')
+            ? 'bg-indigo-600 text-white shadow-2xs'
+            : 'bg-slate-800 text-slate-300 hover:bg-slate-700'"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+          </svg>
+          <span>ภาพรวมระบบ</span>
+        </NuxtLink>
+
+        <NuxtLink
           to="/super-admin/shops"
           class="px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5"
           :class="isMenuActive('/super-admin/shops')
@@ -165,7 +197,7 @@
           <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <span>อนุมัติสลิป & อัปเกรด</span>
+          <span>ประวัติชำระเงิน & อัปเกรด</span>
           <span
             v-if="pendingOrderCount > 0"
             class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950"
@@ -203,8 +235,7 @@ const isMenuActive = (path: string) => {
 const fetchPendingOrderCount = async () => {
   if (!token.value) return
   try {
-    const list = await $fetch<any[]>(`${apiBase}/super-admin/package-orders?status=pending`, {
-      headers: { Authorization: `Bearer ${token.value}` },
+    const list = await $fetch<any[]>(`${apiBase}/super-admin/package-orders?status=pending`, { headers: { Authorization: `Bearer ${token.value}` },
     })
     pendingOrderCount.value = list?.length || 0
   } catch {
