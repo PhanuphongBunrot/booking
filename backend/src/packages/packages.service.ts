@@ -32,35 +32,33 @@ export class PackagesService {
     return this.packageRepo.save(pkg);
   }
 
-  // ใน backend/src/packages/packages.service.ts (เมธอด update)
-async update(id: number, body: Partial<Package>) {
-  const pkg = await this.packageRepo.findOneBy({ id });
-  if (!pkg) throw new NotFoundException('ไม่พบแพ็คเกจนี้');
+  async update(id: number, body: Partial<Package>) {
+    const pkg = await this.packageRepo.findOneBy({ id });
+    if (!pkg) throw new NotFoundException('ไม่พบแพ็คเกจนี้');
 
-  Object.assign(pkg, body);
-  const savedPkg = await this.packageRepo.save(pkg);
+    Object.assign(pkg, body);
+    const savedPkg = await this.packageRepo.save(pkg);
 
-  // เมื่อมีการระบุ duration_days ให้อัปเดตวันหมดอายุของร้านที่ถือแพ็คเกจนี้อยู่เป็น วันนี้ + duration_days
-  if (body.duration_days !== undefined) {
-    const newDuration = Number(savedPkg.duration_days || 30);
-    const shops = await this.shopRepo.find({
-      where: { package_id: id },
-    });
+    if (body.duration_days !== undefined) {
+      const newDuration = Number(savedPkg.duration_days || 30);
+      const shops = await this.shopRepo.find({
+        where: { package_id: id },
+      });
 
-    const newExp = new Date();
-    newExp.setDate(newExp.getDate() + newDuration);
+      const newExp = new Date();
+      newExp.setDate(newExp.getDate() + newDuration);
 
-    for (const shop of shops) {
-      shop.package_expired_at = newExp;
+      for (const shop of shops) {
+        shop.package_expired_at = newExp;
+      }
+
+      if (shops.length > 0) {
+        await this.shopRepo.save(shops);
+      }
     }
 
-    if (shops.length > 0) {
-      await this.shopRepo.save(shops);
-    }
+    return savedPkg;
   }
-
-  return savedPkg;
-}
 
   async remove(id: number) {
     const pkg = await this.packageRepo.findOneBy({ id });
@@ -77,7 +75,7 @@ async update(id: number, body: Partial<Package>) {
     });
   }
 
-  // Super Admin กดอนุมัติคำขอ -> อัปเดตแพ็คเกจ + ต่อวันหมดอายุให้ร้านทันที
+  // อนุมัติคำขอ (ใช้ร่วมกันทั้ง Super Admin กดอนุมัติ และ Omise ปลดล็อกอัตโนมัติ)
   async approveOrder(orderId: number) {
     const order = await this.orderRepo.findOne({
       where: { id: orderId },
@@ -85,7 +83,7 @@ async update(id: number, body: Partial<Package>) {
     });
     if (!order) throw new NotFoundException('ไม่พบรายการคำสั่งซื้อนี้');
     if (order.status === 'approved') {
-      throw new BadRequestException('รายการนี้ได้รับการอนุมัติไปแล้ว');
+      return order; // คืนค่าเดิมทันทีหาก Webhook กับ Polling ยิงชนกัน
     }
 
     const shop = await this.shopRepo.findOneBy({ id: order.shop_id });
@@ -116,7 +114,7 @@ async update(id: number, body: Partial<Package>) {
     return this.orderRepo.save(order);
   }
 
-  // Super Admin กดปฏิเสธคำขอ
+  // ปฏิเสธคำขอ
   async rejectOrder(orderId: number, adminNote?: string) {
     const order = await this.orderRepo.findOneBy({ id: orderId });
     if (!order) throw new NotFoundException('ไม่พบรายการคำสั่งซื้อนี้');
@@ -145,6 +143,7 @@ async update(id: number, body: Partial<Package>) {
     });
   }
 
+  // สร้างออเดอร์แบบแนบสลิป (เผื่อยังต้องการเก็บไว้สำรอง)
   async createOrder(
     shopId: number,
     packageId: number,
@@ -172,5 +171,51 @@ async update(id: number, body: Partial<Package>) {
     });
 
     return this.orderRepo.save(order);
+  }
+
+  // สร้างออเดอร์ชำระเงินอัตโนมัติผ่าน Omise (PromptPay QR / บัตรเครดิต)
+  async createOmiseOrder(shopId: number, packageId: number, amount: number) {
+    const pkg = await this.packageRepo.findOneBy({ id: packageId });
+    if (!pkg || !pkg.is_active) {
+      throw new NotFoundException('ไม่พบแพ็คเกจที่เลือกหรือแพ็คเกจปิดใช้งานอยู่');
+    }
+
+    // ยกเลิกรายการ Omise เก่าที่ยังค้างชำระของร้านนี้ เพื่อสร้าง QR/ตัดบัตรใหม่ได้ทันที
+    const oldPending = await this.orderRepo.find({
+      where: { shop_id: shopId, status: 'pending' },
+    });
+    for (const item of oldPending) {
+      if (!item.slip_url) {
+        item.status = 'rejected';
+        item.admin_note = 'ยกเลิกรายการที่ยังไม่ชำระเงิน';
+        await this.orderRepo.save(item);
+      }
+    }
+
+    const order = this.orderRepo.create({
+      shop_id: shopId,
+      package_id: packageId,
+      amount,
+      slip_url: null as any,
+      status: 'pending',
+    });
+
+    return this.orderRepo.save(order);
+  }
+
+  async attachOmiseCharge(orderId: number, chargeId: string) {
+    const order = await this.orderRepo.findOneBy({ id: orderId });
+    if (!order) throw new NotFoundException('ไม่พบรายการคำสั่งซื้อ');
+    order.admin_note = `omise:${chargeId}`;
+    return this.orderRepo.save(order);
+  }
+
+  async findOrderById(orderId: number, shopId: number) {
+    const order = await this.orderRepo.findOne({
+      where: { id: orderId, shop_id: shopId },
+      relations: { package: true },
+    });
+    if (!order) throw new NotFoundException('ไม่พบรายการคำสั่งซื้อ');
+    return order;
   }
 }

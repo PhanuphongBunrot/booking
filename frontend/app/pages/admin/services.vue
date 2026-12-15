@@ -5,7 +5,11 @@
       <div class="flex items-center justify-between gap-4 mb-6">
         <div>
           <h1 class="text-lg sm:text-xl font-bold text-slate-800">จัดการเมนูบริการ</h1>
-          <p class="text-xs text-slate-500 mt-0.5">กำหนดรายการบริการ ระยะเวลา ราคา และแต้มสะสมที่ลูกค้าจะได้รับ</p>
+          <p class="text-xs text-slate-500 mt-0.5">
+            {{ canUsePoints
+              ? 'กำหนดรายการบริการ ระยะเวลา ราคา และแต้มสะสมที่ลูกค้าจะได้รับ'
+              : 'กำหนดรายการบริการ ระยะเวลา และราคาค่าบริการของร้าน' }}
+          </p>
         </div>
 
         <button
@@ -38,8 +42,8 @@
               </button>
             </div>
 
-            <!-- รายละเอียด เวลา / ราคา / แต้ม -->
-            <div class="grid grid-cols-3 gap-2 pt-2">
+            <!-- รายละเอียด เวลา / ราคา / แต้ม (ปรับเป็น 2 คอลัมน์อัตโนมัติถ้าไม่มีสิทธิ์สะสมแต้ม) -->
+            <div class="grid gap-2 pt-2" :class="canUsePoints ? 'grid-cols-3' : 'grid-cols-2'">
               <div class="bg-slate-50 rounded-xl p-2.5 text-center border border-slate-100">
                 <p class="text-[11px] text-slate-400">ระยะเวลา</p>
                 <p class="font-bold text-slate-700 text-xs sm:text-sm mt-0.5">{{ formatDuration(item.duration_minutes) }}</p>
@@ -48,7 +52,7 @@
                 <p class="text-[11px] text-slate-400">ราคา</p>
                 <p class="font-bold text-emerald-600 text-xs sm:text-sm mt-0.5">฿{{ Number(item.price).toLocaleString() }}</p>
               </div>
-              <div class="bg-amber-50/70 rounded-xl p-2.5 text-center border border-amber-100">
+              <div v-if="canUsePoints" class="bg-amber-50/70 rounded-xl p-2.5 text-center border border-amber-100">
                 <p class="text-[11px] text-amber-700/80">แต้มที่ได้</p>
                 <p class="font-bold text-amber-700 text-xs sm:text-sm mt-0.5">+{{ item.points }} แต้ม</p>
               </div>
@@ -129,8 +133,9 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
-            <div>
+          <div class="grid gap-3" :class="canUsePoints ? 'grid-cols-2' : 'grid-cols-1'">
+            <!-- แสดงช่องกรอกแต้มเฉพาะร้านที่มีสิทธิ์สะสมแต้มในแพ็คเกจ -->
+            <div v-if="canUsePoints">
               <label class="block font-medium text-slate-700 mb-1">แต้มที่ได้รับ *</label>
               <input
                 v-model.number="form.points"
@@ -178,6 +183,7 @@ const apiBase = config.public.apiBase || 'http://localhost:5000'
 const token = useCookie('shop_admin_token')
 const headers = computed(() => ({ Authorization: `Bearer ${token.value}` }))
 
+const shop = useState<any>('admin_my_shop')
 const services = ref<any[]>([])
 const isModalOpen = ref(false)
 const editingId = ref<number | null>(null)
@@ -191,10 +197,41 @@ const form = reactive({
   is_active: true,
 })
 
+// เช็กสิทธิ์สะสมแต้มจากแพ็คเกจของร้าน
+const isPackageExpired = computed(() => {
+  if (!shop.value?.package_expired_at) return false
+  const exp = new Date(shop.value.package_expired_at)
+  const now = new Date()
+  exp.setHours(0, 0, 0, 0)
+  now.setHours(0, 0, 0, 0)
+  return exp.getTime() < now.getTime()
+})
+
+const canUsePoints = computed(() => {
+  if (!shop.value) return false
+  if (isPackageExpired.value) return false
+  // กรณีร้านค้าไม่ผูกแพ็คเกจ (เปิดทั้งหมดไม่จำกัด)
+  if (!shop.value.package_id && !shop.value.package) return true
+
+  let allowed = shop.value.package?.allowed_menus
+  if (typeof allowed === 'string') {
+    try { allowed = JSON.parse(allowed) } catch { allowed = [] }
+  }
+  if (!Array.isArray(allowed)) return false
+
+  // รองรับทั้ง key 'promotions' (โปรโมชั่นแลกแต้ม) หรือ 'points' / 'loyalty'
+  return allowed.includes('promotions') || allowed.includes('points') || allowed.includes('loyalty')
+})
+
 const loadServices = async () => {
-  services.value = await $fetch<any[]>(`${apiBase}/admin/services`, {
-    headers: headers.value,
-  })
+  const [servicesRes, shopRes] = await Promise.all([
+    $fetch<any[]>(`${apiBase}/admin/services`, { headers: headers.value }),
+    shop.value
+      ? Promise.resolve(shop.value)
+      : $fetch<any>(`${apiBase}/admin/my-shop`, { headers: headers.value }).catch(() => null),
+  ])
+  services.value = servicesRes
+  if (shopRes) shop.value = shopRes
 }
 
 onMounted(loadServices)
@@ -205,14 +242,14 @@ const openModal = (item?: any) => {
     form.name = item.name
     form.duration_minutes = item.duration_minutes
     form.price = Number(item.price)
-    form.points = item.points
+    form.points = canUsePoints.value ? item.points : 0
     form.is_active = item.is_active
   } else {
     editingId.value = null
     form.name = ''
     form.duration_minutes = 60
     form.price = 0
-    form.points = 10
+    form.points = canUsePoints.value ? 10 : 0
     form.is_active = true
   }
   isModalOpen.value = true
@@ -221,17 +258,22 @@ const openModal = (item?: any) => {
 const saveService = async () => {
   saving.value = true
   try {
+    const payload = {
+      ...form,
+      points: canUsePoints.value ? Number(form.points || 0) : 0,
+    }
+
     if (editingId.value) {
       await $fetch(`${apiBase}/admin/services/${editingId.value}`, {
         method: 'PATCH',
         headers: headers.value,
-        body: form,
+        body: payload,
       })
     } else {
       await $fetch(`${apiBase}/admin/services`, {
         method: 'POST',
         headers: headers.value,
-        body: form,
+        body: payload,
       })
     }
     isModalOpen.value = false

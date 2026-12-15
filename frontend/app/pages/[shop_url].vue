@@ -124,7 +124,8 @@
                 <div style="min-width: 0;">
                   <p style="font-size: 14px; font-weight: 700; color: #1e293b; margin: 0;">{{ srv.name }}</p>
                   <p style="font-size: 11px; color: #64748b; margin: 3px 0 0 0;">
-                    ใช้เวลา {{ srv.duration_minutes }} นาที • รับ +{{ srv.points }} แต้ม
+                    ใช้เวลา {{ srv.duration_minutes }} นาที
+                    <template v-if="canUsePoints && Number(srv.points) > 0"> • รับ +{{ srv.points }} แต้ม</template>
                   </p>
                 </div>
                 <div style="text-align: right; flex-shrink: 0;">
@@ -181,8 +182,8 @@
             </div>
           </div>
 
-          <!-- 5. โปรโมชั่นแลกแต้มสะสม -->
-          <div v-if="shop.promotions && shop.promotions.length" style="margin-top: 20px;">
+          <!-- 5. โปรโมชั่นแลกแต้มสะสม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้ม) -->
+          <div v-if="canUsePoints && shop.promotions && shop.promotions.length" style="margin-top: 20px;">
             <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
               <svg style="width: 16px; height: 16px; color: #d97706;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
@@ -226,7 +227,7 @@
               @click="openCustomerPortal"
               style="width: 100%; padding: 13px 16px; border-radius: 14px; background-color: #ffffff; border: 1px solid #e2e8f0; color: #334155; font-weight: 600; font-size: 14px; cursor: pointer;"
             >
-              ตรวจสอบสถานะคิวของฉัน / สะสมแต้ม
+              {{ canUsePoints ? 'ตรวจสอบสถานะคิวของฉัน / สะสมแต้ม' : 'ตรวจสอบสถานะคิวของฉัน' }}
             </button>
           </div>
         </div>
@@ -249,7 +250,7 @@
             <select v-model="bookingForm.service_id" @change="fetchPublicSlots" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-white outline-none focus:border-emerald-500">
               <option value="" disabled>-- กรุณาเลือกบริการ --</option>
               <option v-for="s in shop?.services || []" :key="s.id" :value="s.id">
-                {{ s.name }} — ฿{{ Number(s.price).toLocaleString() }} ({{ s.duration_minutes }} น. / +{{ s.points }} แต้ม)
+                {{ s.name }} — ฿{{ Number(s.price).toLocaleString() }} ({{ s.duration_minutes }} น.{{ canUsePoints && Number(s.points) > 0 ? ` / +${s.points} แต้ม` : '' }})
               </option>
             </select>
           </div>
@@ -363,13 +364,15 @@
     <div v-if="isPortalOpen" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
       <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden max-h-[92dvh] flex flex-col">
         <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-          <h2 class="text-base font-bold text-slate-800">คิวของฉัน & แต้มสะสม</h2>
+          <h2 class="text-base font-bold text-slate-800">
+            {{ canUsePoints ? 'คิวของฉัน & แต้มสะสม' : 'คิวของฉัน' }}
+          </h2>
           <button @click="isPortalOpen = false" class="text-slate-400 hover:text-slate-600 text-2xl leading-none cursor-pointer">&times;</button>
         </div>
 
         <div class="p-5 space-y-4 text-sm overflow-y-auto">
           <div v-if="loadingPortal" class="text-center py-8 text-xs text-slate-500">
-            กำลังโหลดข้อมูลคิวและแต้มสะสมของคุณ...
+            กำลังโหลดข้อมูลการจองของคุณ...
           </div>
 
           <template v-else>
@@ -396,8 +399,9 @@
 
             <!-- แสดงผลข้อมูลลูกค้า คิว และแต้มสะสม -->
             <div v-if="portalData" class="space-y-5">
-              <!-- การ์ดแต้มสะสม -->
+              <!-- การ์ดแต้มสะสม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้ม) -->
               <div
+                v-if="canUsePoints"
                 :style="{ backgroundColor: shop?.theme_color || '#059669' }"
                 class="rounded-2xl p-4 text-white flex items-center justify-between shadow-sm"
               >
@@ -408,8 +412,22 @@
                 <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">บัตรสะสมแต้ม</span>
               </div>
 
-              <!-- แลกโปรโมชั่นด้วยแต้ม -->
-              <div v-if="shop?.promotions?.length">
+              <!-- กรณีไม่มีสิทธิ์สะสมแต้ม แสดงข้อมูลชื่อและเบอร์ลูกค้าแบบเรียบง่าย -->
+              <div
+                v-else
+                class="rounded-2xl p-3.5 bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs"
+              >
+                <div>
+                  <p class="text-slate-500">ข้อมูลผู้จอง</p>
+                  <p class="font-bold text-slate-800 text-sm mt-0.5">{{ portalData.customer.first_name }} ({{ portalData.customer.phone }})</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
+                  สมาชิก
+                </span>
+              </div>
+
+              <!-- แลกโปรโมชั่นด้วยแต้ม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้ม) -->
+              <div v-if="canUsePoints && shop?.promotions?.length">
                 <p class="text-xs font-bold text-slate-700 mb-2">ใช้แต้มแลกโปรโมชั่น</p>
                 <div class="space-y-2">
                   <div
@@ -436,7 +454,7 @@
                 </div>
               </div>
 
-              <!-- รายการคิวของฉัน -->
+              <!-- รายการคิวของฉัน (แสดงทุกแพ็คเกจ) -->
               <div>
                 <p class="text-xs font-bold text-slate-700 mb-2">ประวัติการจองคิวของคุณ</p>
                 <div v-if="portalData.bookings?.length" class="space-y-2">
@@ -467,8 +485,8 @@
                 <p v-else class="text-xs text-slate-400">ยังไม่มีรายการจองคิว</p>
               </div>
 
-              <!-- ประวัติได้รับ/ใช้แต้ม (กดดูบัตร E-Voucher สำหรับรายการที่แลกโปรโมชั่นได้) -->
-              <div v-if="portalData.histories?.length">
+              <!-- ประวัติได้รับ/ใช้แต้ม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้ม) -->
+              <div v-if="canUsePoints && portalData.histories?.length">
                 <p class="text-xs font-bold text-slate-700 mb-2">ประวัติคะแนนสะสม & สิทธิ์ที่แลก</p>
                 <div class="space-y-2 max-h-48 overflow-y-auto">
                   <div
@@ -599,6 +617,31 @@ const { data: shop, pending, error, refresh } = await useFetch<any>(
   `${apiBase}/public/shops/${shopUrl}`,
   { headers: ngrokHeaders }
 )
+
+// เช็กสิทธิ์สะสมแต้มจากแพ็คเกจของร้าน
+const isPackageExpired = computed(() => {
+  if (!shop.value?.package_expired_at) return false
+  const exp = new Date(shop.value.package_expired_at)
+  const now = new Date()
+  exp.setHours(0, 0, 0, 0)
+  now.setHours(0, 0, 0, 0)
+  return exp.getTime() < now.getTime()
+})
+
+const canUsePoints = computed(() => {
+  if (!shop.value) return false
+  if (isPackageExpired.value) return false
+  // กรณีร้านค้าไม่ผูกแพ็คเกจ (เปิดใช้งานทั้งหมดไม่จำกัด)
+  if (!shop.value.package_id && !shop.value.package) return true
+
+  let allowed = shop.value.package?.allowed_menus
+  if (typeof allowed === 'string') {
+    try { allowed = JSON.parse(allowed) } catch { allowed = [] }
+  }
+  if (!Array.isArray(allowed)) return false
+
+  return allowed.includes('promotions') || allowed.includes('points') || allowed.includes('loyalty')
+})
 
 const activeLiffId = computed(() => (shop.value?.liff_id || '').trim())
 const lineUserIdStorageKey = `line_user_id_${shopUrl}`
@@ -883,6 +926,7 @@ const updateLiveClock = () => {
 }
 
 const openVoucherModal = (historyItem: any) => {
+  if (!canUsePoints.value) return
   activeVoucher.value = historyItem
   updateLiveClock()
   if (clockTimer) clearInterval(clockTimer)
@@ -896,11 +940,6 @@ const closeVoucherModal = () => {
     clockTimer = null
   }
 }
-
-onUnmounted(() => {
-  if (clockTimer) clearInterval(clockTimer)
-  if (slotClockTimer) clearInterval(slotClockTimer)
-})
 
 let portalPollTimer: ReturnType<typeof setInterval> | null = null
 
@@ -951,6 +990,34 @@ onUnmounted(() => {
   if (portalPollTimer) clearInterval(portalPollTimer)
 })
 
+const searchByLineId = async () => {
+  if (!bookingForm.line_user_id) {
+    loadingPortal.value = false
+    return
+  }
+  loadingPortal.value = true
+  try {
+    const res: any = await $fetch(
+      `${apiBase}/public/shops/${shopUrl}/customer?line_user_id=${encodeURIComponent(bookingForm.line_user_id)}`,
+      { headers: ngrokHeaders }
+    )
+    portalData.value = res
+    linePortalNotFound.value = false
+    if (res?.customer?.phone) {
+      portalPhone.value = res.customer.phone
+      localStorage.setItem('customer_phone', res.customer.phone)
+    }
+  } catch {
+    linePortalNotFound.value = true
+    if (portalPhone.value) {
+      await searchByPhone()
+      return
+    }
+  } finally {
+    loadingPortal.value = false
+  }
+}
+
 const openCustomerPortal = async () => {
   portalPhone.value = localStorage.getItem('customer_phone') || ''
   portalData.value = null
@@ -987,7 +1054,7 @@ const searchByPhone = async () => {
     Swal.fire({
       icon: 'warning',
       title: 'ไม่พบข้อมูลลูกค้า',
-      text: err?.data?.message || 'ไม่พบประวัติการจองหรือแต้มสะสมของเบอร์โทรนี้',
+      text: err?.data?.message || 'ไม่พบประวัติการจองของเบอร์โทรนี้',
       confirmButtonColor: shop.value?.theme_color || '#059669',
     })
   } finally {
@@ -996,6 +1063,7 @@ const searchByPhone = async () => {
 }
 
 const redeemPromo = async (promo: any) => {
+  if (!canUsePoints.value) return
   const confirm = await Swal.fire({
     title: 'ยืนยันการใช้แต้มแลกโปรโมชั่น?',
     text: `ใช้ ${promo.points_required} แต้ม เพื่อแลกรับ "${promo.name}"`,
@@ -1121,7 +1189,6 @@ const formatDateTime = (dateStr: string) => {
   }
 }
 
-
 input[type="date"] {
   display: block;
   width: 100%;
@@ -1134,5 +1201,4 @@ input[type="date"]::-webkit-date-and-time-value {
   text-align: left;
   min-height: 1.4em;
 }
-
 </style>

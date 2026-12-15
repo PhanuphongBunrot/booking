@@ -3,13 +3,13 @@
     <!-- ส่วนหัว + ตัวกรองสถานะ -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div>
-        <h1 class="text-xl sm:text-2xl font-bold text-slate-800">ตรวจสอบสลิป & อนุมัติแพ็คเกจ</h1>
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-800">ประวัติการชำระเงิน & อนุมัติแพ็คเกจ</h1>
         <p class="text-xs sm:text-sm text-slate-500 mt-1">
-          ตรวจสอบหลักฐานการโอนเงินจากร้านค้า เมื่อกดอนุมัติระบบจะอัปเกรดแพ็คเกจและต่อวันหมดอายุให้อัตโนมัติ
+          ติดตามยอดชำระค่าแพ็คเกจอัตโนมัติผ่าน Omise (PromptPay QR / บัตรเครดิต) และตรวจสอบรายการแนบสลิป
         </p>
       </div>
 
-      <div class="flex items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200/80 self-start">
+      <div class="flex flex-wrap items-center gap-1.5 bg-white p-1 rounded-xl border border-slate-200/80 self-start">
         <button
           v-for="tab in tabs"
           :key="tab.value"
@@ -25,7 +25,7 @@
     </div>
 
     <!-- รายการคำขอ -->
-    <div v-if="loading" class="text-center py-12 text-slate-400 text-sm">กำลังโหลดรายการแจ้งชำระเงิน...</div>
+    <div v-if="loading" class="text-center py-12 text-slate-400 text-sm">กำลังโหลดรายการชำระเงิน...</div>
 
     <div v-else-if="orders.length" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
       <div
@@ -41,46 +41,69 @@
               v-if="ord.status === 'approved'"
               class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700"
             >
-              อนุมัติแล้ว
+              ชำระสำเร็จ / เปิดสิทธิ์แล้ว
             </span>
             <span
               v-else-if="ord.status === 'rejected'"
               class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700"
             >
-              ปฏิเสธแล้ว
+              ยกเลิก / ปฏิเสธแล้ว
             </span>
             <span
               v-else
               class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-700"
             >
-              รอตรวจสอบ
+              {{ isOmiseOrder(ord) ? 'รอชำระผ่าน Omise' : 'รอตรวจสอบสลิป' }}
             </span>
           </div>
 
           <!-- รายละเอียดร้านค้าและแพ็คเกจ -->
           <div class="p-5 space-y-3 text-xs">
-            <div>
-              <p class="text-slate-400">ร้านค้า</p>
-              <p class="font-bold text-slate-800 text-sm mt-0.5">{{ ord.shop?.name || `Shop #${ord.shop_id}` }}</p>
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-slate-400">ร้านค้า</p>
+                <p class="font-bold text-slate-800 text-sm mt-0.5">{{ ord.shop?.name || `Shop #${ord.shop_id}` }}</p>
+              </div>
+              <span
+                v-if="isOmiseOrder(ord)"
+                class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200/80 shrink-0"
+              >
+                Omise Auto
+              </span>
+              <span
+                v-else
+                class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 shrink-0"
+              >
+                โอนแนบสลิป
+              </span>
             </div>
 
             <div class="flex items-center justify-between bg-indigo-50/70 border border-indigo-100 rounded-xl p-3">
               <div>
-                <p class="text-slate-500">แพ็คเกจที่ขออัปเกรด</p>
+                <p class="text-slate-500">แพ็คเกจที่เลือก</p>
                 <p class="font-extrabold text-indigo-700 text-sm">{{ ord.package?.name || '-' }}</p>
               </div>
               <div class="text-right">
-                <p class="text-slate-500">ยอดโอนสุทธิ</p>
+                <p class="text-slate-500">ยอดชำระสุทธิ</p>
                 <p class="font-extrabold text-slate-900 text-base">฿{{ Number(ord.amount).toLocaleString() }}</p>
               </div>
             </div>
 
             <p class="text-slate-400">
-              เวลาแจ้งโอน: <span class="text-slate-600 font-medium">{{ formatThaiDateTime(ord.created_at) }}</span>
+              เวลาทำรายการ: <span class="text-slate-600 font-medium">{{ formatThaiDateTime(ord.created_at) }}</span>
             </p>
 
-            <!-- รูปสลิป (คลิกขยายได้) -->
-            <div v-if="ord.slip_url" class="pt-1">
+            <!-- กรณีชำระผ่าน Omise -->
+            <div v-if="isOmiseOrder(ord)" class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
+              <p class="text-slate-500 font-semibold">ช่องทางชำระเงิน:</p>
+              <p class="text-slate-700 font-medium">ระบบชำระเงินอัตโนมัติ (PromptPay QR / บัตรเครดิต)</p>
+              <p v-if="extractChargeId(ord)" class="font-mono text-[11px] text-slate-500 break-all">
+                Ref: {{ extractChargeId(ord) }}
+              </p>
+            </div>
+
+            <!-- กรณีโอนเงินแนบสลิป (คลิกขยายได้) -->
+            <div v-else-if="ord.slip_url" class="pt-1">
               <p class="text-slate-500 font-semibold mb-1.5">หลักฐานสลิปการโอนเงิน:</p>
               <div
                 @click="previewSlipUrl = ord.slip_url"
@@ -120,7 +143,7 @@
     </div>
 
     <div v-else class="bg-white rounded-2xl p-12 text-center border border-slate-200/80 text-slate-400 text-sm">
-      ไม่มีรายการแจ้งชำระเงินในหมวดนี้
+      ไม่มีรายการชำระเงินในหมวดนี้
     </div>
 
     <!-- Modal ดูรูปสลิปขนาดใหญ่ -->
@@ -148,17 +171,26 @@ const token = useCookie('super_admin_token')
 const headers = computed(() => ({ Authorization: `Bearer ${token.value}` }))
 
 const tabs = [
-  { label: 'รอตรวจสอบ', value: 'pending' },
-  { label: 'อนุมัติแล้ว', value: 'approved' },
-  { label: 'ปฏิเสธ', value: 'rejected' },
   { label: 'ทั้งหมด', value: '' },
+  { label: 'อนุมัติแล้ว', value: 'approved' },
+  { label: 'รอตรวจสอบ / รอชำระ', value: 'pending' },
+  { label: 'ยกเลิก / ปฏิเสธ', value: 'rejected' },
 ]
 
-const statusFilter = ref('pending')
+const statusFilter = ref('')
 const loading = ref(true)
 const orders = ref<any[]>([])
 const processingId = ref<number | null>(null)
 const previewSlipUrl = ref('')
+
+const isOmiseOrder = (ord: any) => !ord.slip_url
+
+const extractChargeId = (ord: any) => {
+  if (typeof ord.admin_note === 'string' && ord.admin_note.startsWith('omise:')) {
+    return ord.admin_note.replace('omise:', '')
+  }
+  return ''
+}
 
 const formatThaiDateTime = (dateStr: string) => {
   return new Date(dateStr).toLocaleString('th-TH', {
@@ -224,7 +256,7 @@ const rejectOrder = async (ord: any) => {
     title: 'ปฏิเสธรายการนี้?',
     input: 'text',
     inputLabel: 'ระบุเหตุผล (จะแสดงให้ร้านค้าเห็น)',
-    inputPlaceholder: 'เช่น ยอดโอนไม่ตรง หรือ สลิปซ้ำ',
+    inputPlaceholder: 'เช่น ยอดชำระไม่ถูกต้อง หรือ รายการซ้ำ',
     showCancelButton: true,
     confirmButtonColor: '#e11d48',
     confirmButtonText: 'ยืนยันปฏิเสธ',
@@ -237,7 +269,7 @@ const rejectOrder = async (ord: any) => {
     await $fetch(`${apiBase}/super-admin/package-orders/${ord.id}/reject`, {
       method: 'PATCH',
       headers: headers.value,
-      body: { admin_note: note || 'หลักฐานการโอนเงินไม่ถูกต้อง' },
+      body: { admin_note: note || 'รายการชำระเงินไม่ถูกต้อง' },
     })
     await fetchOrders()
     Swal.fire({ icon: 'info', title: 'ปฏิเสธรายการแล้ว', timer: 1400, showConfirmButton: false })

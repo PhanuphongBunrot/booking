@@ -7,11 +7,12 @@ export default defineNuxtConfig({
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || 'http://localhost:5000',
      centralLiffId: process.env.NUXT_PUBLIC_CENTRAL_LIFF_ID || '2013191714-TQdkJayP',
+     omisePublicKey: process.env.NUXT_PUBLIC_OMISE_PUBLIC_KEY || 'pkey_test_6a0gt24jxtg28h6en8a',
     }
   },
   vite: {
     server: {
-      allowedHosts: true, // อนุญาตให้เปิดผ่านลิงก์ ngrok ได้ทุกโดเมน
+      allowedHosts: true, 
     },
   },
 })
