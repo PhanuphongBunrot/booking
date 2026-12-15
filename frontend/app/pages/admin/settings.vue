@@ -10,7 +10,7 @@
           </p>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             @click="copyShopLink"
@@ -21,6 +21,19 @@
               <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
             </svg>
             <span>คัดลอกลิงก์หน้าร้าน</span>
+          </button>
+
+          <!-- ปุ่มคัดลอกลิงก์ LIFF (แสดงเฉพาะร้านที่มีสิทธิ์ line_liff และแพ็คเกจยังไม่หมดอายุ) -->
+          <button
+            v-if="canUseLiff"
+            type="button"
+            @click="copyLiffLink"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+            </svg>
+            <span>คัดลอกลิงก์ LIFF</span>
           </button>
 
           <button
@@ -35,6 +48,8 @@
           </button>
         </div>
       </div>
+
+      
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <!-- ฝั่งซ้าย: ฟอร์มตั้งค่า (7 คอลัมน์) -->
@@ -148,7 +163,7 @@
               <input v-model="shop.announcement" class="w-full border border-slate-200 rounded-xl p-2.5 outline-none focus:border-emerald-500" placeholder="เช่น จองคิวผ่านเว็บวันนี้ รับฟรีเครื่องดื่มสมุนไพร!" />
             </div>
 
-            <!-- เลือกเวลาเปิด-ปิด (รูปแบบ 2 คอลัมน์ ชั่วโมง:นาที 24 ชม. เหมือนตัวเลือกเดิม) -->
+            <!-- เลือกเวลาเปิด-ปิด -->
             <div ref="timePickerContainerRef" class="grid grid-cols-2 gap-4">
               <!-- เวลาเปิดร้าน -->
               <div class="relative">
@@ -165,7 +180,6 @@
                   </svg>
                 </button>
 
-                <!-- Popover เลือกชั่วโมง (00-23) และ นาที (00-59) -->
                 <div
                   v-if="activeTimeField === 'open'"
                   class="absolute left-0 bottom-full mb-1.5 z-50 bg-white border border-slate-300 shadow-xl rounded-lg p-1.5 flex gap-1.5"
@@ -218,7 +232,6 @@
                   </svg>
                 </button>
 
-                <!-- Popover เลือกชั่วโมง (00-23) และ นาที (00-59) -->
                 <div
                   v-if="activeTimeField === 'close'"
                   class="absolute right-0 sm:left-0 sm:right-auto bottom-full mb-1.5 z-50 bg-white border border-slate-300 shadow-xl rounded-lg p-1.5 flex gap-1.5"
@@ -470,7 +483,6 @@
         </div>
 
         <div class="p-5 bg-slate-900 flex flex-col items-center justify-center select-none">
-          <!-- กรอบแสดงภาพที่ลากเลื่อนได้ -->
           <div
             ref="cropViewportRef"
             @mousedown="startDrag"
@@ -496,14 +508,12 @@
               class="max-w-none pointer-events-none select-none"
             />
 
-            <!-- ป้ายแนะนำกลางภาพ -->
             <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full bg-black/60 text-white text-[11px] font-medium pointer-events-none whitespace-nowrap">
               ลากรูปเพื่อปรับตำแหน่ง
             </div>
           </div>
         </div>
 
-        <!-- แถบควบคุมการซูม & ปุ่มยืนยัน -->
         <div class="p-5 bg-white space-y-4">
           <div class="flex items-center gap-3">
             <span class="text-xs font-semibold text-slate-600 shrink-0">ซูมภาพ</span>
@@ -562,6 +572,7 @@ definePageMeta({
 
 const config = useRuntimeConfig()
 const apiBase = config.public.apiBase || 'http://localhost:5000'
+const centralLiffId = (config.public.centralLiffId as string) || '2013191714-TQdkJayP'
 const token = useCookie('shop_admin_token')
 const headers = computed(() => ({ Authorization: `Bearer ${token.value}` }))
 
@@ -578,6 +589,51 @@ const logoInputRef = ref<HTMLInputElement | null>(null)
 const presetColors = ['#059669', '#2563eb', '#7c3aed', '#db2777', '#d97706', '#0f172a']
 
 const todayStr = () => new Date().toISOString().split('T')[0]
+
+// =========================================================
+// เช็กสิทธิ์แพ็คเกจสำหรับปุ่มคัดลอกลิงก์ LIFF
+// =========================================================
+const isPackageExpired = computed(() => {
+  if (!shop.value?.package_expired_at) return false
+  const exp = new Date(shop.value.package_expired_at)
+  const now = new Date()
+  exp.setHours(0, 0, 0, 0)
+  now.setHours(0, 0, 0, 0)
+  return exp.getTime() < now.getTime()
+})
+
+const canUseLiff = computed(() => {
+  if (!shop.value?.url) return false
+  // หากแพ็คเกจหมดอายุแล้ว ไม่ให้แสดงปุ่ม LIFF
+  if (isPackageExpired.value) return false
+  // กรณีไม่ได้ผูกแพ็คเกจ (เปิดทั้งหมดไม่จำกัด) -> แสดงได้
+  if (!shop.value.package_id && !shop.value.package) return true
+
+  let allowed = shop.value.package?.allowed_menus
+  if (typeof allowed === 'string') {
+    try { allowed = JSON.parse(allowed) } catch { allowed = [] }
+  }
+  return Array.isArray(allowed) && allowed.includes('line_liff')
+})
+
+const shopLiffUrl = computed(() => {
+  if (!shop.value?.url) return ''
+  const liffId = shop.value.liff_id?.trim() || centralLiffId
+  return `https://liff.line.me/${liffId}?shop=${encodeURIComponent(shop.value.url.trim())}`
+})
+
+const copyLiffLink = async () => {
+  if (!shopLiffUrl.value) return
+  await navigator.clipboard.writeText(shopLiffUrl.value)
+  Swal.fire({
+    toast: true,
+    position: 'top-end',
+    icon: 'success',
+    title: 'คัดลอกลิงก์ LIFF เรียบร้อยแล้ว!',
+    showConfirmButton: false,
+    timer: 2000,
+  })
+}
 
 // =========================================================
 // ตัวเลือกเวลาแบบ 2 คอลัมน์ (ชั่วโมง 00-23 & นาที 00-59)

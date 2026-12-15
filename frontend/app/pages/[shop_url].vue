@@ -255,14 +255,25 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+            <div class="min-w-0">
               <label class="block font-semibold text-slate-700 mb-1">2. วันที่ต้องการจอง *</label>
-              <input v-model="bookingForm.booking_date" :min="today" @change="fetchPublicSlots" type="date" required class="w-full border border-slate-200 rounded-xl p-2.5 outline-none focus:border-emerald-500" />
+              <input
+                v-model="bookingForm.booking_date"
+                :min="today"
+                @change="fetchPublicSlots"
+                type="date"
+                required
+                class="w-full max-w-full min-w-0 box-border appearance-none bg-white border border-slate-200 rounded-xl p-2.5 text-slate-800 outline-none focus:border-emerald-500"
+              />
             </div>
 
-            <div>
+            <div class="min-w-0">
               <label class="block font-semibold text-slate-700 mb-1">3. เลือกช่าง / พนักงาน</label>
-              <select v-model="bookingForm.staff_id" @change="fetchPublicSlots" class="w-full border border-slate-200 rounded-xl p-2.5 bg-white outline-none focus:border-emerald-500">
+              <select
+                v-model="bookingForm.staff_id"
+                @change="fetchPublicSlots"
+                class="w-full max-w-full min-w-0 box-border border border-slate-200 rounded-xl p-2.5 bg-white outline-none focus:border-emerald-500"
+              >
                 <option value="">ไม่ระบุ (เลือกคนที่ว่างให้)</option>
                 <option v-for="st in shop?.staffs || []" :key="st.id" :value="st.id">{{ st.name }}</option>
               </select>
@@ -1109,4 +1120,19 @@ const formatDateTime = (dateStr: string) => {
     height: 200px;
   }
 }
+
+
+input[type="date"] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-appearance: none;
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.4em;
+}
+
 </style>
