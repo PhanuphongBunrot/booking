@@ -130,7 +130,10 @@ export class ShopsService {
   }
 
   async findByUrl(url: string) {
-    const shop = await this.shopsRepository.findOneBy({ url });
+    const shop = await this.shopsRepository.findOne({
+      where: { url },
+      relations: { package: true },
+    });
     if (!shop) throw new NotFoundException('ไม่พบร้านค้านี้');
 
     const now = new Date();
@@ -142,15 +145,47 @@ export class ShopsService {
       return String(val).split('T')[0];
     };
 
+    // ตรวจสอบสิทธิ์แพ็คเกจของร้าน (สะสมแต้ม & คูปอง)
+    const expStr = normalizeDate(shop.package_expired_at);
+    const isExpired = Boolean(expStr && expStr < today);
+    let allowedMenus: string[] = [];
+    if (shop.package?.allowed_menus) {
+      if (Array.isArray(shop.package.allowed_menus)) {
+        allowedMenus = shop.package.allowed_menus;
+      } else if (typeof shop.package.allowed_menus === 'string') {
+        try {
+          allowedMenus = JSON.parse(shop.package.allowed_menus);
+        } catch {
+          allowedMenus = [];
+        }
+      }
+    }
+
+    const hasUnlimitedAccess = !shop.package_id && !shop.package;
+    const canUsePoints =
+      !isExpired &&
+      (hasUnlimitedAccess ||
+        allowedMenus.includes('promotions') ||
+        allowedMenus.includes('points') ||
+        allowedMenus.includes('loyalty'));
+
+    const canUseCoupons =
+      !isExpired &&
+      (hasUnlimitedAccess || allowedMenus.includes('coupons'));
+
     const [promotions, allCoupons, services, staffs] = await Promise.all([
-      this.promoRepo.find({
-        where: { shop_id: shop.id, is_active: true },
-        order: { points_required: 'ASC' },
-      }),
-      this.couponRepo.find({
-        where: { shop_id: shop.id, is_active: true },
-        order: { id: 'DESC' },
-      }),
+      canUsePoints
+        ? this.promoRepo.find({
+            where: { shop_id: shop.id, is_active: true },
+            order: { points_required: 'ASC' },
+          })
+        : Promise.resolve([]),
+      canUseCoupons
+        ? this.couponRepo.find({
+            where: { shop_id: shop.id, is_active: true },
+            order: { id: 'DESC' },
+          })
+        : Promise.resolve([]),
       this.serviceRepo.find({
         where: { shop_id: shop.id, is_active: true },
         order: { id: 'ASC' },
@@ -173,11 +208,18 @@ export class ShopsService {
       );
     });
 
+    // หากแพ็คเกจไม่มีสิทธิ์สะสมแต้ม ให้ซ่อนค่า points ของบริการเป็น 0
+    const sanitizedServices = services.map((s) => ({
+      ...s,
+      points: canUsePoints ? s.points : 0,
+    }));
+
     return {
       ...shop,
+      can_use_points: canUsePoints,
       promotions: activePromotions,
       coupons: activeCoupons,
-      services,
+      services: sanitizedServices,
       staffs,
     };
   }

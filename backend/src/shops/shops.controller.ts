@@ -121,6 +121,8 @@ export class PublicShopController {
       coupons: shop.coupons,
       services: shop.services,
       staffs: shop.staffs,
+      can_use_points:shop.can_use_points,
+      
     };
   }
 }

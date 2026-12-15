@@ -399,7 +399,7 @@
 
             <!-- แสดงผลข้อมูลลูกค้า คิว และแต้มสะสม -->
             <div v-if="portalData" class="space-y-5">
-              <!-- การ์ดแต้มสะสม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้ม) -->
+              <!-- การ์ดแต้มสะสม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้มเท่านั้น) -->
               <div
                 v-if="canUsePoints"
                 :style="{ backgroundColor: shop?.theme_color || '#059669' }"
@@ -410,20 +410,6 @@
                   <p class="text-2xl font-extrabold mt-1">{{ Number(portalData.customer.points).toLocaleString() }} แต้ม</p>
                 </div>
                 <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">บัตรสะสมแต้ม</span>
-              </div>
-
-              <!-- กรณีไม่มีสิทธิ์สะสมแต้ม แสดงข้อมูลชื่อและเบอร์ลูกค้าแบบเรียบง่าย -->
-              <div
-                v-else
-                class="rounded-2xl p-3.5 bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs"
-              >
-                <div>
-                  <p class="text-slate-500">ข้อมูลผู้จอง</p>
-                  <p class="font-bold text-slate-800 text-sm mt-0.5">{{ portalData.customer.first_name }} ({{ portalData.customer.phone }})</p>
-                </div>
-                <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
-                  สมาชิก
-                </span>
               </div>
 
               <!-- แลกโปรโมชั่นด้วยแต้ม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้ม) -->
@@ -456,7 +442,9 @@
 
               <!-- รายการคิวของฉัน (แสดงทุกแพ็คเกจ) -->
               <div>
-                <p class="text-xs font-bold text-slate-700 mb-2">ประวัติการจองคิวของคุณ</p>
+                <p class="text-xs font-bold text-slate-700 mb-2">
+                  ประวัติการจองคิวของคุณ ({{ portalData.customer.first_name }})
+                </p>
                 <div v-if="portalData.bookings?.length" class="space-y-2">
                   <div
                     v-for="b in portalData.bookings"
@@ -630,8 +618,11 @@ const isPackageExpired = computed(() => {
 
 const canUsePoints = computed(() => {
   if (!shop.value) return false
+  if (typeof shop.value.can_use_points === 'boolean') {
+    return shop.value.can_use_points
+  }
   if (isPackageExpired.value) return false
-  // กรณีร้านค้าไม่ผูกแพ็คเกจ (เปิดใช้งานทั้งหมดไม่จำกัด)
+  if (shop.value.package_id && !shop.value.package) return false
   if (!shop.value.package_id && !shop.value.package) return true
 
   let allowed = shop.value.package?.allowed_menus
