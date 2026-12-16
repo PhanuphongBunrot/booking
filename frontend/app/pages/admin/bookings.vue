@@ -5,7 +5,18 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 class="text-lg sm:text-xl font-bold text-slate-800">จัดการคิวบริการ (Online & Walk-in)</h1>
-          <p class="text-xs text-slate-500 mt-0.5">ตารางคิวรวมทั้งจองออนไลน์และหน้าร้าน ระบบล็อกเวลาอัตโนมัติไม่ให้คิวชนกัน</p>
+          <div class="flex flex-wrap items-center gap-3 mt-1.5 text-[11px] text-slate-500">
+            <span>ตารางคิวรวมอัตโนมัติ</span>
+            <span class="inline-flex items-center gap-1.5 font-medium text-slate-700">
+              <span class="w-2.5 h-2.5 rounded-xs bg-slate-900 inline-block"></span> ราคาปกติ
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+              <span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 inline-block"></span> ใช้คูปองส่วนลด
+            </span>
+            <span class="inline-flex items-center gap-1.5 font-medium text-amber-700">
+              <span class="w-2.5 h-2.5 rounded-xs bg-amber-600 inline-block"></span> ใช้โปรโมชั่นแลกแต้ม
+            </span>
+          </div>
         </div>
 
         <div class="flex items-center gap-2.5">
@@ -36,13 +47,30 @@
         <div
           v-for="b in bookings"
           :key="b.id"
-          class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+          class="rounded-2xl p-4 sm:p-5 border shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4 transition"
+          :class="getBookingCardClass(b)"
         >
           <!-- ข้อมูลเวลา + ประเภท (Online/Walk-in) + ลูกค้า + ช่าง -->
           <div class="flex items-start gap-3.5">
-            <div class="px-3 py-2 rounded-xl bg-slate-900 text-white text-center shrink-0 min-w-[84px]">
-              <p class="text-[10px] text-slate-300">{{ formatDate(b.booking_date) }}</p>
+            <!-- กรอบเวลาด้านซ้าย: สีส้ม = โปรโมชั่น, สีเขียว = คูปองส่วนลด, สีดำ = ราคาปกติ -->
+            <div
+              class="px-3 py-2 rounded-xl text-white text-center shrink-0 min-w-[92px] shadow-2xs"
+              :class="getBookingBadgeClass(b)"
+            >
+              <p class="text-[10px] opacity-85">{{ formatDate(b.booking_date) }}</p>
               <p class="font-bold text-sm mt-0.5">{{ b.start_time }} - {{ b.end_time }}</p>
+              <p
+                v-if="isPromoBooking(b)"
+                class="mt-1 text-[9.5px] font-extrabold bg-white/20 rounded px-1.5 py-0.5 tracking-wide"
+              >
+                โปรโมชั่น
+              </p>
+              <p
+                v-else-if="isCouponBooking(b)"
+                class="mt-1 text-[9.5px] font-extrabold bg-white/20 rounded px-1.5 py-0.5 tracking-wide"
+              >
+                มีส่วนลด
+              </p>
             </div>
 
             <div class="space-y-1 min-w-0">
@@ -54,8 +82,11 @@
                   {{ b.booking_type }}
                 </span>
                 <h3 class="font-bold text-slate-800 text-sm sm:text-base">{{ b.service?.name }}</h3>
-                <span class="text-xs font-semibold text-emerald-600">
-                  ฿{{ Number(b.net_price).toLocaleString() }}
+                <span
+                  class="text-xs font-extrabold"
+                  :class="isPromoBooking(b) ? 'text-amber-700' : isCouponBooking(b) ? 'text-emerald-700' : 'text-slate-700'"
+                >
+                  {{ Number(b.net_price) === 0 ? '฿0 (ใช้สิทธิ์ฟรี)' : `฿${Number(b.net_price).toLocaleString()}` }}
                 </span>
               </div>
 
@@ -64,9 +95,34 @@
                 • ช่าง/พนักงาน: <strong class="text-slate-800">{{ b.staff?.name }}</strong>
               </p>
 
-              <p v-if="b.coupon" class="text-[11px] text-emerald-700">
-                ใช้คูปอง <span class="font-mono font-bold">{{ b.coupon.code }}</span> (ลด ฿{{ Number(b.discount_amount).toLocaleString() }})
-              </p>
+              <!-- ป้ายรายละเอียดโปรโมชั่นแลกแต้ม (สีส้ม) -->
+              <div
+                v-if="isPromoBooking(b)"
+                class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-100/90 border border-amber-300 text-[11px] font-bold text-amber-900 mt-1"
+              >
+                <span>🎁 ใช้สิทธิ์โปรโมชั่นแลกแต้ม</span>
+                <span v-if="getVoucherCodeText(b)" class="font-mono bg-amber-600 text-white px-1.5 py-0.2 rounded text-[10px]">
+                  {{ getVoucherCodeText(b) }}
+                </span>
+                <span v-if="b.promotion?.name">• {{ b.promotion.name }}</span>
+                <span v-if="Number(b.discount_amount) > 0">
+                  (ลด ฿{{ Number(b.discount_amount).toLocaleString() }})
+                </span>
+              </div>
+
+              <!-- ป้ายรายละเอียดคูปองส่วนลด (สีเขียว) -->
+              <div
+                v-else-if="isCouponBooking(b)"
+                class="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-100/90 border border-emerald-300 text-[11px] font-bold text-emerald-900 mt-1"
+              >
+                <span>🎟️ ใช้คูปองส่วนลด</span>
+                <span v-if="b.coupon?.code" class="font-mono bg-emerald-600 text-white px-1.5 py-0.2 rounded text-[10px]">
+                  {{ b.coupon.code }}
+                </span>
+                <span v-if="Number(b.discount_amount) > 0">
+                  (ลด ฿{{ Number(b.discount_amount).toLocaleString() }})
+                </span>
+              </div>
             </div>
           </div>
 
@@ -87,7 +143,7 @@
             <select
               :value="b.status"
               @change="changeStatus(b, ($event.target as HTMLSelectElement).value)"
-              class="border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold bg-slate-50 text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
+              class="border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-semibold bg-white text-slate-700 outline-none focus:border-emerald-500 cursor-pointer"
             >
               <option value="รอรับบริการ">รอรับบริการ</option>
               <option value="กำลังนวด">กำลังนวด</option>
@@ -211,7 +267,7 @@ const availableSlots = ref<any[]>([])
 const isModalOpen = ref(false)
 const loadingSlots = ref(false)
 const saving = ref(false)
-const isSyncing = ref(false) // สถานะกำลังซิงค์ข้อมูลเบื้องหลัง
+const isSyncing = ref(false)
 
 let pollingTimer: ReturnType<typeof setInterval> | null = null
 
@@ -225,6 +281,45 @@ const walkInForm = reactive({
   phone: '',
 })
 
+// ตรวจสอบว่าคิวนี้ใช้สิทธิ์โปรโมชั่นแลกแต้ม / E-Voucher หรือไม่
+const isPromoBooking = (b: any) => {
+  return Boolean(
+    b?.redemption_id ||
+    b?.voucher_code ||
+    b?.promotion_id ||
+    b?.promotion ||
+    String(b?.note || '').includes('#RED-')
+  )
+}
+
+// ตรวจสอบว่าคิวนี้ใช้คูปองส่วนลดปกติหรือไม่
+const isCouponBooking = (b: any) => {
+  if (isPromoBooking(b)) return false
+  return Boolean(b?.coupon_id || b?.coupon || Number(b?.discount_amount || 0) > 0)
+}
+
+// ดึงรหัสอ้างอิง #RED-xxxx สำหรับแสดงในป้ายสีส้ม
+const getVoucherCodeText = (b: any) => {
+  if (b?.voucher_code) return b.voucher_code
+  if (b?.redemption_id) return `#RED-${String(b.redemption_id).padStart(4, '0')}`
+  const match = String(b?.note || '').match(/#RED-\d+/)
+  return match ? match[0] : ''
+}
+
+// สีของกรอบเวลาด้านซ้าย (สีส้ม = โปรโมชั่น, สีเขียว = คูปองส่วนลด, สีดำ = ปกติ)
+const getBookingBadgeClass = (b: any) => {
+  if (isPromoBooking(b)) return 'bg-amber-600'
+  if (isCouponBooking(b)) return 'bg-emerald-600'
+  return 'bg-slate-900'
+}
+
+// สีขอบและพื้นหลังอ่อนๆ ของการ์ดคิว เพื่อให้แยกประเภทได้ชัดทั้งใบ
+const getBookingCardClass = (b: any) => {
+  if (isPromoBooking(b)) return 'bg-amber-50/40 border-amber-300'
+  if (isCouponBooking(b)) return 'bg-emerald-50/35 border-emerald-300'
+  return 'bg-white border-slate-200/80'
+}
+
 const loadBookings = async (silent = false) => {
   if (isSyncing.value) return
   if (!silent) isSyncing.value = true
@@ -235,12 +330,10 @@ const loadBookings = async (silent = false) => {
       headers: headers.value,
     })
 
-    // อัปเดตข้อมูลเฉพาะเมื่อรายการหรือสถานะมีการเปลี่ยนแปลง
     if (JSON.stringify(bookings.value) !== JSON.stringify(latestBookings)) {
       bookings.value = latestBookings
     }
   } catch (error) {
-    // หากเป็นการดึงข้อมูลอัตโนมัติเบื้องหลัง (silent) ไม่ต้องเด้ง Error รบกวนแอดมิน
     if (!silent) console.error('โหลดข้อมูลคิวไม่สำเร็จ:', error)
   } finally {
     isSyncing.value = false
@@ -256,15 +349,13 @@ const loadMasterData = async () => {
   staffs.value = stfRes
 }
 
-// เริ่มระบบดึงข้อมูลอัตโนมัติทุกๆ 10 วินาที
 const startPolling = () => {
   stopPolling()
   pollingTimer = setInterval(() => {
-    // หยุดดึงข้อมูลชั่วคราวถ้ากำลังเปิดหน้าต่างรับคิว Walk-in หรือไม่ได้เปิดแท็บนี้ค้างไว้
     if (!isModalOpen.value && document.visibilityState === 'visible') {
       loadBookings(true)
     }
-  }, 10000) // 10000 ms = 10 วินาที (ปรับเพิ่ม-ลดได้ตามต้องการ)
+  }, 10000)
 }
 
 const stopPolling = () => {
@@ -274,7 +365,6 @@ const stopPolling = () => {
   }
 }
 
-// ดึงข้อมูลทันทีเมื่อแอดมินสลับแท็บหรือเปิดหน้าจอจอมือถือกลับมาดู
 const handleVisibilityChange = () => {
   if (document.visibilityState === 'visible') {
     loadBookings(true)

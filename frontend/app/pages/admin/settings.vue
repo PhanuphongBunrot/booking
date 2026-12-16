@@ -301,13 +301,7 @@
                   :src="shop.logo_url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(shop.name || 'S')"
                   class="w-20 h-20 rounded-2xl object-cover border-4 border-white shadow-md bg-white"
                 />
-                <span
-                  v-if="shop.service_type"
-                  :style="{ color: shop.theme_color || '#059669', borderColor: (shop.theme_color || '#059669') + '40' }"
-                  class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-50 border"
-                >
-                  {{ shop.service_type }}
-                </span>
+           
               </div>
 
               <h3 class="text-lg font-bold text-slate-800 mt-2.5">{{ shop.name || 'ชื่อร้านค้าของคุณ' }}</h3>

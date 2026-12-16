@@ -17,8 +17,8 @@
     <!-- Container หลัก -->
     <div v-else class="shop-container">
       <div class="shop-card">
-        <!-- 1. Banner ปกหน้าร้าน -->
-        <div class="shop-banner">
+        <!-- 1. Banner ปกหน้าร้าน + ปุ่มลัดดูสิทธิพิเศษมุมขวาบน -->
+        <div class="shop-banner" style="position: relative;">
           <img
             v-if="shop.banner_url"
             :src="shop.banner_url"
@@ -30,65 +30,73 @@
             :style="{ backgroundColor: shop.theme_color || '#059669' }"
             style="width: 100%; height: 100%; opacity: 0.92;"
           ></div>
+
+          <!-- ปุ่มลอยมุมขวาบน แจ้งเตือนจำนวนคูปอง & โปรโมชั่น -->
+          <button
+            v-if="totalDealsCount > 0"
+            type="button"
+            @click="openDealsModal(shop.coupons?.length ? 'coupons' : 'promotions')"
+            style="position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 9999px; background-color: rgba(15, 23, 42, 0.78); backdrop-filter: blur(6px); color: #ffffff; font-size: 11.5px; font-weight: 700; border: 1px solid rgba(255,255,255,0.2); box-shadow: 0 4px 12px rgba(0,0,0,0.2); cursor: pointer;"
+          >
+            <svg style="width: 14px; height: 14px; color: #fbbf24;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+            </svg>
+            <span>สิทธิพิเศษ</span>
+            <span style="padding: 1px 6px; border-radius: 9999px; background-color: #ef4444; color: #ffffff; font-size: 10px; font-weight: 800;">
+              {{ totalDealsCount }}
+            </span>
+          </button>
         </div>
 
-        <!-- 2. ส่วนหัวข้อมูลร้าน -->
-        <div style="padding: 0 20px 32px 20px; margin-top: -44px; position: relative; flex: 1; display: flex; flex-direction: column;">
-          <!-- แถวโลโก้ + ป้ายประเภทบริการ -->
-          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;">
+        <!-- 2. ส่วนเนื้อหาหลัก -->
+        <div style="padding: 0 18px 20px 18px; margin-top: -40px; position: relative;">
+          <!-- แถวโลโก้ + เวลาเปิด-ปิด -->
+          <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 10px;">
             <div
-              style="width: 88px; height: 88px; border-radius: 20px; overflow: hidden; border: 4px solid #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.12); background-color: #ffffff; flex-shrink: 0;"
+              style="width: 78px; height: 78px; border-radius: 20px; overflow: hidden; border: 3.5px solid #ffffff; box-shadow: 0 4px 12px rgba(0,0,0,0.12); background-color: #ffffff; flex-shrink: 0;"
             >
               <img
                 :src="shop.logo_url || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(shop.name)"
                 alt="Shop Logo"
-                style="width: 80px; height: 80px; object-fit: cover; display: block;"
+                style="width: 71px; height: 71px; object-fit: cover; display: block;"
               />
             </div>
 
-            <span
-              v-if="shop.service_type"
-              :style="{
-                color: shop.theme_color || '#059669',
-                borderColor: (shop.theme_color || '#059669') + '40',
-              }"
-              style="padding: 5px 12px; border-radius: 9999px; font-size: 12px; font-weight: 600; background-color: #f8fafc; border: 1px solid #cbd5e1; margin-bottom: 4px; white-space: nowrap;"
-            >
-              {{ shop.service_type }}
-            </span>
+            <div style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 9999px; background-color: #ecfdf5; color: #047857; font-size: 11.5px; font-weight: 700; margin-bottom: 2px;">
+              <span style="width: 6px; height: 6px; border-radius: 9999px; background-color: #10b981;"></span>
+              <span>เปิด {{ shop.open_time }} - {{ shop.close_time }} น.</span>
+            </div>
           </div>
 
           <!-- ชื่อร้านและคำอธิบาย -->
-          <div style="margin-top: 14px;">
-            <h1 style="font-size: 22px; font-weight: 700; color: #1e293b; margin: 0; line-height: 1.3;">
+          <div style="margin-top: 10px;">
+            <h1 style="font-size: 20px; font-weight: 800; color: #0f172a; margin: 0; line-height: 1.3;">
               {{ shop.name }}
             </h1>
-            <p v-if="shop.description" style="font-size: 14px; color: #64748b; margin-top: 6px; line-height: 1.5;">
+            <p
+              v-if="shop.description"
+              style="font-size: 13px; color: #64748b; margin: 4px 0 0 0; line-height: 1.45;"
+            >
               {{ shop.description }}
             </p>
           </div>
 
-          <!-- เวลาเปิด-ปิด เบอร์โทร และ LINE ของร้าน -->
-          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; font-size: 12px;">
-            <div style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 9999px; background-color: #ecfdf5; color: #047857; font-weight: 600;">
-              <span style="width: 7px; height: 7px; border-radius: 9999px; background-color: #10b981;"></span>
-              <span>เปิด {{ shop.open_time }} - {{ shop.close_time }} น.</span>
-            </div>
-
+          <!-- เบอร์โทร และ LINE ของร้าน -->
+          <div v-if="shop.phone || shop.line_id" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 11.5px;">
             <a
               v-if="shop.phone"
               :href="`tel:${shop.phone}`"
-              style="display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 9999px; background-color: #f1f5f9; color: #334155; font-weight: 500; text-decoration: none;"
+              style="display: inline-flex; align-items: center; gap: 4px; padding: 5px 11px; border-radius: 9999px; background-color: #f1f5f9; color: #334155; font-weight: 600; text-decoration: none;"
             >
-              <svg style="width: 13px; height: 13px; color: #64748b;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <svg style="width: 12px; height: 12px; color: #64748b;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
               </svg>
-              <span>โทร {{ shop.phone }}</span>
+              <span>{{ shop.phone }}</span>
             </a>
 
             <span
               v-if="shop.line_id"
-              style="display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 9999px; background-color: #f1f5f9; color: #334155; font-weight: 500;"
+              style="display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 9999px; background-color: #f1f5f9; color: #334155; font-weight: 600;"
             >
               LINE: {{ shop.line_id }}
             </span>
@@ -97,139 +105,257 @@
           <!-- แถบประกาศพิเศษ -->
           <div
             v-if="shop.announcement"
-            style="margin-top: 16px; padding: 12px 14px; border-radius: 14px; background-color: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 13px; line-height: 1.5; display: flex; align-items: flex-start; gap: 10px;"
+            style="margin-top: 12px; padding: 10px 12px; border-radius: 12px; background-color: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12.5px; line-height: 1.45; display: flex; align-items: flex-start; gap: 8px;"
           >
-            <svg style="width: 18px; height: 18px; color: #d97706; flex-shrink: 0; margin-top: 2px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <svg style="width: 16px; height: 16px; color: #d97706; flex-shrink: 0; margin-top: 1px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
             </svg>
             <div><strong>ประกาศ:</strong> {{ shop.announcement }}</div>
           </div>
 
-          <!-- 3. เมนูบริการแนะนำของร้าน -->
-          <div v-if="shop.services && shop.services.length" style="margin-top: 20px;">
-            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
-              <svg style="width: 16px; height: 16px; color: #059669;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-              </svg>
-              <span style="font-size: 13px; font-weight: 700; color: #1e293b;">รายการบริการ</span>
+          <!-- แถบปุ่มกดดู คูปองส่วนลด & โปรโมชั่นแลกแต้ม (เปิด Popup แยก) -->
+          <div
+            v-if="(shop.coupons && shop.coupons.length) || (canUsePoints && shop.promotions && shop.promotions.length)"
+            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 14px;"
+          >
+            <!-- ปุ่มเปิด Popup คูปองส่วนลด -->
+            <button
+              v-if="shop.coupons && shop.coupons.length"
+              type="button"
+              @click="openDealsModal('coupons')"
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 14px; background-color: #ecfdf5; border: 1.5px dashed #34d399; color: #065f46; cursor: pointer; text-align: left;"
+            >
+              <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
+                <svg style="width: 17px; height: 17px; color: #059669; flex-shrink: 0;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
+                </svg>
+                <div style="min-width: 0;">
+                  <span style="font-size: 12px; font-weight: 800; display: block; line-height: 1.2;">คูปองส่วนลด</span>
+                  <span style="font-size: 10px; color: #047857; display: block;">กดเก็บโค้ดเลย</span>
+                </div>
+              </div>
+              <span style="padding: 2px 7px; border-radius: 9999px; background-color: #059669; color: #ffffff; font-size: 11px; font-weight: 800; flex-shrink: 0;">
+                {{ shop.coupons.length }}
+              </span>
+            </button>
+
+            <!-- ปุ่มเปิด Popup โปรโมชั่นแลกแต้ม -->
+            <button
+              v-if="canUsePoints && shop.promotions && shop.promotions.length"
+              type="button"
+              @click="openDealsModal('promotions')"
+              style="display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 14px; background-color: #fffbeb; border: 1.5px solid #fcd34d; color: #92400e; cursor: pointer; text-align: left;"
+            >
+              <div style="display: flex; align-items: center; gap: 7px; min-width: 0;">
+                <svg style="width: 17px; height: 17px; color: #d97706; flex-shrink: 0;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
+                </svg>
+                <div style="min-width: 0;">
+                  <span style="font-size: 12px; font-weight: 800; display: block; line-height: 1.2;">แลกแต้มสะสม</span>
+                  <span style="font-size: 10px; color: #b45309; display: block;">ของรางวัล & บริการฟรี</span>
+                </div>
+              </div>
+              <span style="padding: 2px 7px; border-radius: 9999px; background-color: #f59e0b; color: #ffffff; font-size: 11px; font-weight: 800; flex-shrink: 0;">
+                {{ shop.promotions.length }}
+              </span>
+            </button>
+          </div>
+
+          <!-- 3. เมนูบริการแนะนำของร้าน (โชว์พอดี 4 รายการ + สกอแนวตั้ง) -->
+          <div v-if="shop.services && shop.services.length" style="margin-top: 18px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+              <div style="display: flex; align-items: center; gap: 7px;">
+                <div
+                  :style="{
+                    backgroundColor: (shop.theme_color || '#059669') + '18',
+                    color: shop.theme_color || '#059669'
+                  }"
+                  style="width: 25px; height: 25px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;"
+                >
+                  <svg style="width: 14px; height: 14px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.3">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                  </svg>
+                </div>
+                <span style="font-size: 14px; font-weight: 800; color: #0f172a;">รายการบริการ</span>
+              </div>
+
+              <span style="font-size: 11px; font-weight: 600; color: #64748b; background-color: #f1f5f9; padding: 2px 9px; border-radius: 999px;">
+                {{ shop.services.length > 4 ? `ทั้งหมด ${shop.services.length} รายการ (เลื่อนดูเพิ่ม)` : `${shop.services.length} รายการ` }}
+              </span>
             </div>
 
-            <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div
+              class="vertical-scroll-box"
+              style="display: flex; flex-direction: column; gap: 8px; max-height: 288px; overflow-y: auto; padding-right: 4px; scroll-snap-type: y mandatory;"
+            >
               <div
                 v-for="srv in shop.services"
                 :key="srv.id"
                 @click="openBookingWithService(srv.id)"
-                style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background-color: #f8fafc; border: 1px solid #e2e8f0; cursor: pointer;"
+                :style="{ borderLeft: '4px solid ' + (shop.theme_color || '#059669') }"
+                style="display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 66px; min-height: 66px; padding: 0 12px; border-radius: 14px; background-color: #ffffff; border-top: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03); cursor: pointer; flex-shrink: 0; scroll-snap-align: start;"
               >
-                <div style="min-width: 0;">
-                  <p style="font-size: 14px; font-weight: 700; color: #1e293b; margin: 0;">{{ srv.name }}</p>
-                  <p style="font-size: 11px; color: #64748b; margin: 3px 0 0 0;">
-                    ใช้เวลา {{ srv.duration_minutes }} นาที
-                    <template v-if="canUsePoints && Number(srv.points) > 0"> • รับ +{{ srv.points }} แต้ม</template>
+                <div style="min-width: 0; flex: 1;">
+                  <p style="font-size: 13.5px; font-weight: 800; color: #0f172a; margin: 0; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    {{ srv.name }}
                   </p>
-                </div>
-                <div style="text-align: right; flex-shrink: 0;">
-                  <span :style="{ color: shop.theme_color || '#059669' }" style="font-size: 15px; font-weight: 800;">
-                    ฿{{ Number(srv.price).toLocaleString() }}
-                  </span>
-                  <p style="font-size: 10px; color: #64748b; margin: 2px 0 0 0;">กดเพื่อจอง &rarr;</p>
-                </div>
-              </div>
-            </div>
-          </div>
 
-          <!-- 4. คูปองส่วนลดที่ใช้ได้ -->
-          <div v-if="shop.coupons && shop.coupons.length" style="margin-top: 20px;">
-            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
-              <svg style="width: 16px; height: 16px; color: #059669;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" />
-              </svg>
-              <span style="font-size: 13px; font-weight: 700; color: #1e293b;">คูปองส่วนลดสำหรับคุณ</span>
-            </div>
-
-            <div style="display: flex; flex-direction: column; gap: 8px;">
-              <div
-                v-for="coupon in shop.coupons"
-                :key="coupon.id"
-                style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 14px; background-color: #ecfdf5; border: 1.5px dashed #34d399;"
-              >
-                <div>
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-family: monospace; font-weight: 800; font-size: 15px; color: #065f46; letter-spacing: 0.05em;">
-                      {{ coupon.code }}
+                  <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 5px;">
+                    <span style="display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 600; color: #475569; background-color: #f1f5f9; padding: 1.5px 7px; border-radius: 999px;">
+                      <svg style="width: 10px; height: 10px; color: #64748b;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                      </svg>
+                      {{ srv.duration_minutes }} นาที
                     </span>
-                    <span style="font-size: 13px; font-weight: 700; color: #059669;">
-                      {{ coupon.discount_type === 'percent' ? `ลด ${Number(coupon.discount_value)}%` : `ลด ฿${Number(coupon.discount_value).toLocaleString()}` }}
+
+                    <span
+                      v-if="canUsePoints && Number(srv.points) > 0"
+                      style="display: inline-flex; align-items: center; gap: 2px; font-size: 10.5px; font-weight: 700; color: #b45309; background-color: #fef3c7; border: 1px solid #fde68a; padding: 1.5px 7px; border-radius: 999px;"
+                    >
+                      ★ +{{ srv.points }} แต้ม
                     </span>
                   </div>
-                  <p style="font-size: 11px; color: #64748b; margin: 3px 0 0 0;">
-                    เหลือ {{ Math.max(0, coupon.usage_limit - coupon.used_count) }} สิทธิ์ • หมดเขต {{ formatDate(coupon.expired_at) }}
-                  </p>
                 </div>
 
-                <button
-                  type="button"
-                  @click="copyCoupon(coupon.code)"
-                  style="display: inline-flex; align-items: center; gap: 5px; padding: 7px 12px; border-radius: 10px; background-color: #059669; color: #ffffff; font-size: 12px; font-weight: 600; border: none; cursor: pointer; flex-shrink: 0;"
-                >
-                  <svg style="width: 13px; height: 13px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                    <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
-                  </svg>
-                  <span>คัดลอก</span>
-                </button>
+                <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+                  <span
+                    :style="{ color: shop.theme_color || '#059669' }"
+                    style="font-size: 14.5px; font-weight: 900; letter-spacing: -0.02em;"
+                  >
+                    ฿{{ Number(srv.price).toLocaleString() }}
+                  </span>
+
+                  <span
+                    :style="{ backgroundColor: shop.theme_color || '#059669' }"
+                    style="display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 700; color: #ffffff; padding: 5px 10px; border-radius: 999px;"
+                  >
+                    จอง
+                    <span>&rsaquo;</span>
+                  </span>
+                </div>
               </div>
             </div>
           </div>
+        </div>
 
-          <!-- 5. โปรโมชั่นแลกแต้มสะสม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้ม) -->
-          <div v-if="canUsePoints && shop.promotions && shop.promotions.length" style="margin-top: 20px;">
-            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 10px;">
-              <svg style="width: 16px; height: 16px; color: #d97706;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v13m0-13V6a2 2 0 112 2h-2zm0 0V5.5A2.5 2.5 0 109.5 8H12zm-7 4h14M5 12a2 2 0 110-4h14a2 2 0 110 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7" />
-              </svg>
-              <span style="font-size: 13px; font-weight: 700; color: #1e293b;">โปรโมชั่นแลกแต้มสะสม</span>
-            </div>
+        <!-- 4. แถบปุ่มหลักลอยติดขอบล่างเสมอ -->
+        <div class="sticky-bottom-bar">
+          <button
+            @click="openBookingModal()"
+            :style="{ backgroundColor: shop.theme_color || '#059669' }"
+            style="width: 100%; padding: 13px 16px; border-radius: 13px; color: #ffffff; font-weight: 700; font-size: 15px; border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.14); cursor: pointer;"
+          >
+            จองคิวใช้บริการ
+          </button>
 
-            <div style="display: flex; flex-direction: column; gap: 8px;">
-              <div
-                v-for="promo in shop.promotions"
-                :key="promo.id"
-                style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 14px; background-color: #fffbeb; border: 1px solid #fde68a;"
+          <button
+            @click="openCustomerPortal('bookings')"
+            style="width: 100%; padding: 10px 16px; border-radius: 13px; background-color: #ffffff; border: 1px solid #e2e8f0; color: #334155; font-weight: 600; font-size: 13px; cursor: pointer;"
+          >
+            {{ canUsePoints ? 'ตรวจสอบสถานะคิวของฉัน / สะสมแต้ม' : 'ตรวจสอบสถานะคิวของฉัน' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- POPUP สิทธิพิเศษ: คูปองส่วนลด & โปรโมชั่นแลกแต้มสะสม -->
+    <!-- ========================================================= -->
+    <div v-if="isDealsOpen" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
+      <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden max-h-[85dvh] flex flex-col">
+        <!-- Header + Tabs -->
+        <div class="px-5 pt-4 pb-3 border-b border-slate-100 bg-slate-50/80 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-extrabold text-slate-800">สิทธิพิเศษ & โปรโมชั่นของร้าน</h2>
+            <button @click="isDealsOpen = false" class="text-slate-400 hover:text-slate-600 text-2xl leading-none cursor-pointer">&times;</button>
+          </div>
+
+          <!-- แถบเลือกหมวด คูปอง / แลกแต้ม -->
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-200/70 text-xs font-bold">
+            <button
+              v-if="shop?.coupons?.length"
+              type="button"
+              @click="dealsTab = 'coupons'"
+              class="py-2 px-3 rounded-lg transition cursor-pointer"
+              :class="dealsTab === 'coupons' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-600'"
+            >
+              คูปองส่วนลด ({{ shop.coupons.length }})
+            </button>
+
+            <button
+              v-if="canUsePoints && shop?.promotions?.length"
+              type="button"
+              @click="dealsTab = 'promotions'"
+              class="py-2 px-3 rounded-lg transition cursor-pointer"
+              :class="dealsTab === 'promotions' ? 'bg-white text-amber-700 shadow-2xs' : 'text-slate-600'"
+            >
+              โปรโมชั่นแลกแต้ม ({{ shop.promotions.length }})
+            </button>
+          </div>
+        </div>
+
+        <!-- เนื้อหาใน Popup -->
+        <div class="p-5 overflow-y-auto space-y-3 text-sm">
+          <!-- แท็บ 1: คูปองส่วนลด -->
+          <template v-if="dealsTab === 'coupons'">
+            <div
+              v-for="coupon in shop?.coupons || []"
+              :key="coupon.id"
+              class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-emerald-50/90 border border-dashed border-emerald-400"
+            >
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="font-mono font-extrabold text-base text-emerald-900">{{ coupon.code }}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-bold">
+                    {{ coupon.discount_type === 'percent' ? `ลด ${Number(coupon.discount_value)}%` : `ลด ฿${Number(coupon.discount_value).toLocaleString()}` }}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1">
+                  เหลือ {{ Math.max(0, coupon.usage_limit - coupon.used_count) }} สิทธิ์ • หมดเขต {{ formatDate(coupon.expired_at) }}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                @click="useCouponAndBook(coupon.code)"
+                class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 cursor-pointer shadow-2xs"
               >
-                <div style="min-width: 0;">
-                  <p style="font-size: 13px; font-weight: 700; color: #1e293b; margin: 0;">
-                    {{ promo.name }}
-                  </p>
-                  <p style="font-size: 11px; color: #92400e; margin: 3px 0 0 0;">
-                    ใช้สิทธิ์ได้ถึง {{ formatDate(promo.expired_at) }}
-                  </p>
-                </div>
-
-                <span style="padding: 5px 12px; border-radius: 9999px; background-color: #f59e0b; color: #ffffff; font-size: 12px; font-weight: 700; white-space: nowrap; flex-shrink: 0;">
-                  {{ Number(promo.points_required).toLocaleString() }} แต้ม
-                </span>
-              </div>
+                เก็บโค้ด & จอง
+              </button>
             </div>
-          </div>
+          </template>
 
-          <!-- 6. ปุ่มเมนูหลักสำหรับลูกค้า -->
-          <div style="margin-top: 24px; padding-top: 18px; border-top: 1px solid #f1f5f9; display: flex; flex-direction: column; gap: 10px;">
-            <button
-              @click="openBookingModal()"
-              :style="{ backgroundColor: shop.theme_color || '#059669' }"
-              style="width: 100%; padding: 14px 16px; border-radius: 14px; color: #ffffff; font-weight: 600; font-size: 15px; border: none; box-shadow: 0 4px 12px rgba(0,0,0,0.12); cursor: pointer;"
+          <!-- แท็บ 2: โปรโมชั่นแลกแต้มสะสม -->
+          <template v-else-if="dealsTab === 'promotions'">
+            <div
+              v-for="promo in shop?.promotions || []"
+              :key="promo.id"
+              class="p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200 flex items-center justify-between gap-3"
             >
-              จองคิวใช้บริการ
-            </button>
+              <div class="min-w-0 space-y-1">
+                <span
+                  class="inline-block text-[10px] font-bold px-2 py-0.5 rounded"
+                  :style="getPromoTagStyle(promo.type)"
+                >
+                  {{ getPromoTypeText(promo) }}
+                </span>
+                <p class="font-bold text-slate-900 text-sm">{{ promo.name }}</p>
+                <p v-if="promo.description" class="text-xs text-slate-600">{{ promo.description }}</p>
+                <p class="text-[11px] text-amber-800 font-medium">
+                  ใช้ {{ Number(promo.points_required).toLocaleString() }} แต้ม
+                  <span v-if="promo.expired_at"> • ถึง {{ formatDate(promo.expired_at) }}</span>
+                </p>
+              </div>
 
-            <button
-              @click="openCustomerPortal"
-              style="width: 100%; padding: 13px 16px; border-radius: 14px; background-color: #ffffff; border: 1px solid #e2e8f0; color: #334155; font-weight: 600; font-size: 14px; cursor: pointer;"
-            >
-              {{ canUsePoints ? 'ตรวจสอบสถานะคิวของฉัน / สะสมแต้ม' : 'ตรวจสอบสถานะคิวของฉัน' }}
-            </button>
-          </div>
+              <button
+                type="button"
+                @click="goRedeemFromDeals"
+                class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shrink-0 cursor-pointer shadow-2xs"
+              >
+                ไปแลกแต้ม &rarr;
+              </button>
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -245,9 +371,42 @@
         </div>
 
         <form @submit.prevent="submitOnlineBooking" class="p-5 space-y-4 text-sm overflow-y-auto">
+          <!-- แถบแจ้งเตือนเมื่อลูกค้ากดจองจากสิทธิ์แลกแต้ม E-Voucher -->
+          <div
+            v-if="appliedVoucher"
+            class="p-3.5 rounded-2xl bg-amber-50 border border-amber-300 flex items-start justify-between gap-2 text-xs"
+          >
+            <div class="space-y-0.5">
+              <span class="inline-block px-2 py-0.5 rounded bg-amber-500 text-white font-bold text-[10px]">
+                ใช้สิทธิ์ E-Voucher #RED-{{ String(appliedVoucher.id).padStart(4, '0') }}
+              </span>
+              <p class="font-bold text-slate-900 text-sm">
+                {{ appliedVoucher.promotion?.name || appliedVoucher.note?.replace('แลกโปรโมชั่น: ', '') }}
+              </p>
+              <p class="text-[11px] text-amber-800">
+                {{ appliedVoucherType === 'free_service'
+                  ? 'สิทธิ์บริการฟรี 100% (ระบบล็อกบริการตามโปรโมชั่นให้แล้ว)'
+                  : 'สิทธิ์ส่วนลดจากแต้มสะสม (เลือกบริการที่ต้องการด้านล่าง)' }}
+              </p>
+            </div>
+            <button
+              type="button"
+              @click="clearAppliedVoucher"
+              class="text-[11px] font-semibold text-rose-600 hover:underline shrink-0 cursor-pointer"
+            >
+              ยกเลิกใช้สิทธิ์
+            </button>
+          </div>
+
           <div>
             <label class="block font-semibold text-slate-700 mb-1">1. เลือกบริการ *</label>
-            <select v-model="bookingForm.service_id" @change="fetchPublicSlots" required class="w-full border border-slate-200 rounded-xl p-2.5 bg-white outline-none focus:border-emerald-500">
+            <select
+              v-model="bookingForm.service_id"
+              @change="fetchPublicSlots"
+              :disabled="appliedVoucherType === 'free_service'"
+              required
+              class="w-full border border-slate-200 rounded-xl p-2.5 bg-white outline-none focus:border-emerald-500 disabled:bg-slate-100 disabled:text-slate-700"
+            >
               <option value="" disabled>-- กรุณาเลือกบริการ --</option>
               <option v-for="s in shop?.services || []" :key="s.id" :value="s.id">
                 {{ s.name }} — ฿{{ Number(s.price).toLocaleString() }} ({{ s.duration_minutes }} น.{{ canUsePoints && Number(s.points) > 0 ? ` / +${s.points} แต้ม` : '' }})
@@ -269,7 +428,7 @@
             </div>
 
             <div class="min-w-0">
-              <label class="block font-semibold text-slate-700 mb-1">3. เลือกช่าง / พนักงาน</label>
+              <label class="block font-semibold text-slate-700 mb-1">3. ผู้ให้บริการ</label>
               <select
                 v-model="bookingForm.staff_id"
                 @change="fetchPublicSlots"
@@ -281,7 +440,7 @@
             </div>
           </div>
 
-          <!-- 4. เลือกช่วงเวลาที่ว่าง (อ้างอิงเวลาปัจจุบันด้วย) -->
+          <!-- 4. เลือกช่วงเวลาที่ว่าง -->
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <label class="block font-semibold text-slate-700">4. เลือกเวลาที่ว่าง *</label>
@@ -306,7 +465,7 @@
               </button>
             </div>
             <p v-else class="text-xs text-rose-600 bg-rose-50 p-2.5 rounded-xl border border-rose-100">
-              {{ bookingForm.booking_date === today ? 'ไม่มีคิวว่างเหลือสำหรับวันนี้แล้ว กรุณาเลือกจองวันถัดไป' : 'ไม่มีคิวว่างในวันที่เลือก กรุณาเปลี่ยนวันที่หรือเปลี่ยนช่าง' }}
+              {{ bookingForm.booking_date === today ? 'ไม่มีคิวว่างเหลือสำหรับวันนี้แล้ว กรุณาเลือกจองวันถัดไป' : 'ไม่มีคิวว่างในวันที่เลือก กรุณาเปลี่ยนวันที่หรือเปลี่ยนผู้ให้บริการ' }}
             </p>
           </div>
 
@@ -321,8 +480,18 @@
             </div>
           </div>
 
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">โค้ดคูปองส่วนลด (ถ้ามี)</label>
+          <div v-if="!appliedVoucher">
+            <div class="flex items-center justify-between mb-1">
+              <label class="block font-semibold text-slate-700">โค้ดคูปองส่วนลด (ถ้ามี)</label>
+              <button
+                v-if="shop?.coupons?.length"
+                type="button"
+                @click="isBookingOpen = false; openDealsModal('coupons')"
+                class="text-[11px] font-bold text-emerald-600 hover:underline cursor-pointer"
+              >
+                ดูคูปองของร้าน ({{ shop.coupons.length }})
+              </button>
+            </div>
             <input v-model="bookingForm.coupon_code" placeholder="กรอกโค้ด เช่น NEW50" class="w-full border border-slate-200 rounded-xl p-2.5 font-mono uppercase outline-none focus:border-emerald-500" />
           </div>
 
@@ -332,12 +501,18 @@
               <span>฿{{ Number(selectedServiceObj.price).toLocaleString() }}</span>
             </div>
             <div v-if="previewDiscount > 0" class="flex justify-between text-emerald-600 font-semibold">
-              <span>ส่วนลดคูปอง ({{ bookingForm.coupon_code.toUpperCase() }})</span>
+              <span>
+                {{ appliedVoucher
+                  ? `ส่วนลดสิทธิ์แลกแต้ม (#RED-${String(appliedVoucher.id).padStart(4, '0')})`
+                  : `ส่วนลดคูปอง (${bookingForm.coupon_code.toUpperCase()})` }}
+              </span>
               <span>-฿{{ previewDiscount.toLocaleString() }}</span>
             </div>
             <div class="flex justify-between text-slate-900 font-bold text-sm pt-1.5 border-t border-slate-200">
               <span>ยอดสุทธิที่ต้องชำระหน้าร้าน</span>
-              <span>฿{{ previewNetPrice.toLocaleString() }}</span>
+              <span :class="previewNetPrice === 0 ? 'text-emerald-600' : ''">
+                {{ previewNetPrice === 0 ? '฿0 (ใช้สิทธิ์แลกแต้ม)' : `฿${previewNetPrice.toLocaleString()}` }}
+              </span>
             </div>
           </div>
 
@@ -359,24 +534,25 @@
     </div>
 
     <!-- ========================================================= -->
-    <!-- MODAL 2: เช็กสถานะคิวของฉัน / บัตรสะสมแต้ม / แลกโปรโมชั่น -->
+    <!-- MODAL 2: คิวของฉัน / สิทธิ์ของฉัน / แลกแต้ม / ประวัติแต้ม (แยก 4 Tabs) -->
     <!-- ========================================================= -->
     <div v-if="isPortalOpen" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
-      <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden max-h-[92dvh] flex flex-col">
-        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+      <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden max-h-[90dvh] flex flex-col">
+        <!-- Header -->
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
           <h2 class="text-base font-bold text-slate-800">
             {{ canUsePoints ? 'คิวของฉัน & แต้มสะสม' : 'คิวของฉัน' }}
           </h2>
           <button @click="isPortalOpen = false" class="text-slate-400 hover:text-slate-600 text-2xl leading-none cursor-pointer">&times;</button>
         </div>
 
-        <div class="p-5 space-y-4 text-sm overflow-y-auto">
+        <!-- Body -->
+        <div class="p-5 space-y-4 text-sm overflow-y-auto flex-1">
           <div v-if="loadingPortal" class="text-center py-8 text-xs text-slate-500">
             กำลังโหลดข้อมูลการจองของคุณ...
           </div>
 
           <template v-else>
-            <!-- ช่องกรอกเบอร์โทร: แสดงเฉพาะตอนไม่มี line_user_id หรือค้นหาไม่เจอ -->
             <form
               v-if="!bookingForm.line_user_id || linePortalNotFound"
               @submit.prevent="searchByPhone"
@@ -397,9 +573,8 @@
               </button>
             </form>
 
-            <!-- แสดงผลข้อมูลลูกค้า คิว และแต้มสะสม -->
-            <div v-if="portalData" class="space-y-5">
-              <!-- การ์ดแต้มสะสม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้มเท่านั้น) -->
+            <div v-if="portalData" class="space-y-4">
+              <!-- บัตรสมาชิก & แต้มคงเหลือ -->
               <div
                 v-if="canUsePoints"
                 :style="{ backgroundColor: shop?.theme_color || '#059669' }"
@@ -407,44 +582,73 @@
               >
                 <div>
                   <p class="text-xs opacity-85">สมาชิก: {{ portalData.customer.first_name }} ({{ portalData.customer.phone }})</p>
-                  <p class="text-2xl font-extrabold mt-1">{{ Number(portalData.customer.points).toLocaleString() }} แต้ม</p>
+                  <p class="text-2xl font-extrabold mt-0.5">{{ Number(portalData.customer.points).toLocaleString() }} แต้ม</p>
                 </div>
                 <span class="px-3 py-1 rounded-full bg-white/20 text-xs font-semibold">บัตรสะสมแต้ม</span>
               </div>
 
-              <!-- แลกโปรโมชั่นด้วยแต้ม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้ม) -->
-              <div v-if="canUsePoints && shop?.promotions?.length">
-                <p class="text-xs font-bold text-slate-700 mb-2">ใช้แต้มแลกโปรโมชั่น</p>
-                <div class="space-y-2">
-                  <div
-                    v-for="promo in shop.promotions"
-                    :key="promo.id"
-                    class="flex items-center justify-between gap-3 p-3 rounded-xl bg-amber-50/80 border border-amber-200/80"
+              <!-- แถบสลับหมวดหมู่แยก 4 Tabs: คิว (รอบริการ) | สิทธิ์ (ยังไม่ใช้) | แลกแต้ม (แลกได้) | ประวัติแต้ม (ไม่มีเลข) -->
+              <div
+                v-if="canUsePoints"
+                class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-100 text-[11px] sm:text-xs font-bold"
+              >
+                <button
+                  type="button"
+                  @click="portalTab = 'bookings'"
+                  class="py-2 px-1 rounded-lg transition cursor-pointer flex items-center justify-center gap-1"
+                  :class="portalTab === 'bookings' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-700'"
+                >
+                  <span>คิว</span>
+                  <span
+                    v-if="waitingBookingsCount > 0"
+                    class="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-extrabold"
                   >
-                    <div class="min-w-0">
-                      <p class="font-bold text-slate-800 text-xs sm:text-sm truncate">{{ promo.name }}</p>
-                      <p class="text-[11px] text-amber-800">ใช้ {{ promo.points_required }} แต้ม</p>
-                    </div>
-                    <button
-                      type="button"
-                      @click="redeemPromo(promo)"
-                      :disabled="Number(portalData.customer.points) < Number(promo.points_required)"
-                      class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer disabled:opacity-40"
-                      :class="Number(portalData.customer.points) >= Number(promo.points_required)
-                        ? 'bg-amber-500 hover:bg-amber-600 text-white'
-                        : 'bg-slate-200 text-slate-500'"
-                    >
-                      {{ Number(portalData.customer.points) >= Number(promo.points_required) ? 'แลกสิทธิ์' : 'แต้มไม่พอ' }}
-                    </button>
-                  </div>
-                </div>
+                    {{ waitingBookingsCount }}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  @click="portalTab = 'vouchers'"
+                  class="py-2 px-1 rounded-lg transition cursor-pointer flex items-center justify-center gap-1"
+                  :class="portalTab === 'vouchers' ? 'bg-white text-emerald-700 shadow-2xs' : 'text-slate-500 hover:text-slate-700'"
+                >
+                  <span>สิทธิ์</span>
+                  <span
+                    v-if="unusedVoucherCount > 0"
+                    class="px-1.5 py-0.2 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold"
+                  >
+                    {{ unusedVoucherCount }}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  @click="portalTab = 'redeem'"
+                  class="py-2 px-1 rounded-lg transition cursor-pointer flex items-center justify-center gap-1"
+                  :class="portalTab === 'redeem' ? 'bg-white text-amber-700 shadow-2xs' : 'text-slate-500 hover:text-slate-700'"
+                >
+                  <span>แลกแต้ม</span>
+                  <span
+                    v-if="redeemablePromoCount > 0"
+                    class="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-extrabold"
+                  >
+                    {{ redeemablePromoCount }}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  @click="portalTab = 'history'"
+                  class="py-2 px-1 rounded-lg transition cursor-pointer flex items-center justify-center gap-1"
+                  :class="portalTab === 'history' ? 'bg-white text-sky-700 shadow-2xs' : 'text-slate-500 hover:text-slate-700'"
+                >
+                  <span>ประวัติแต้ม</span>
+                </button>
               </div>
 
-              <!-- รายการคิวของฉัน (แสดงทุกแพ็คเกจ) -->
-              <div>
-                <p class="text-xs font-bold text-slate-700 mb-2">
-                  ประวัติการจองคิวของคุณ ({{ portalData.customer.first_name }})
-                </p>
+              <!-- TAB 1: คิวของฉัน -->
+              <div v-if="!canUsePoints || portalTab === 'bookings'" class="space-y-2">
                 <div v-if="portalData.bookings?.length" class="space-y-2">
                   <div
                     v-for="b in portalData.bookings"
@@ -454,7 +658,7 @@
                     <div>
                       <p class="font-bold text-slate-800 text-xs sm:text-sm">{{ b.service?.name }}</p>
                       <p class="text-[11px] text-slate-500 mt-0.5">
-                        {{ formatDate(b.booking_date) }} เวลา {{ b.start_time }} - {{ b.end_time }} น. • ช่าง {{ b.staff?.name }}
+                        {{ formatDate(b.booking_date) }} เวลา {{ b.start_time }} - {{ b.end_time }} น. • ผู้ให้บริการ {{ b.staff?.name }}
                       </p>
                     </div>
                     <span
@@ -470,41 +674,110 @@
                     </span>
                   </div>
                 </div>
-                <p v-else class="text-xs text-slate-400">ยังไม่มีรายการจองคิว</p>
+                <p v-else class="text-xs text-slate-400 text-center py-6">ยังไม่มีรายการจองคิว</p>
               </div>
 
-              <!-- ประวัติได้รับ/ใช้แต้ม (แสดงเฉพาะแพ็คเกจที่มีสิทธิ์สะสมแต้ม) -->
-              <div v-if="canUsePoints && portalData.histories?.length">
-                <p class="text-xs font-bold text-slate-700 mb-2">ประวัติคะแนนสะสม & สิทธิ์ที่แลก</p>
-                <div class="space-y-2 max-h-48 overflow-y-auto">
+              <!-- TAB 2: สิทธิ์ของฉัน (E-Voucher ที่แลกไว้เท่านั้น) -->
+              <div v-else-if="portalTab === 'vouchers'" class="space-y-2">
+                <div v-if="voucherList.length" class="space-y-2">
                   <div
-                    v-for="h in portalData.histories"
-                    :key="h.id"
-                    @click="h.type === 'ใช้ไป' ? openVoucherModal(h) : null"
-                    :class="h.type === 'ใช้ไป' ? 'cursor-pointer hover:border-amber-400 bg-amber-50/40 border-amber-200/80' : 'bg-slate-50 border-slate-100'"
-                    class="flex items-center justify-between text-xs px-3 py-2.5 rounded-xl border transition"
+                    v-for="v in voucherList"
+                    :key="v.id"
+                    @click="openVoucherModal(v)"
+                    :class="v.is_used
+                      ? 'cursor-pointer bg-slate-50 border-slate-200/80 opacity-75'
+                      : 'cursor-pointer hover:border-amber-400 bg-amber-50/70 border-amber-300 shadow-2xs'"
+                    class="flex items-center justify-between text-xs px-3.5 py-3 rounded-xl border transition"
                   >
                     <div class="min-w-0 pr-2">
-                      <p class="text-slate-800 font-semibold truncate">{{ h.note }}</p>
-                      <p v-if="h.created_at" class="text-[10px] text-slate-400 mt-0.5">
-                        แลกเมื่อ: {{ formatDateTime(h.created_at) }}
+                      <div class="flex items-center gap-1.5">
+                        <span class="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-800 text-white">
+                          #RED-{{ String(v.id).padStart(4, '0') }}
+                        </span>
+                        <p class="text-slate-800 font-bold truncate">
+                          {{ v.promotion?.name || v.note?.replace('แลกโปรโมชั่น: ', '') }}
+                        </p>
+                      </div>
+                      <p v-if="v.created_at" class="text-[10.5px] text-slate-500 mt-1">
+                        แลกเมื่อ: {{ formatDateTime(v.created_at) }}
                       </p>
                       <span
-                        v-if="h.type === 'ใช้ไป'"
-                        class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold"
-                        :class="h.is_used ? 'bg-slate-200 text-slate-600' : 'bg-emerald-100 text-emerald-700'"
+                        class="inline-block mt-1.5 px-2.5 py-0.5 rounded-md text-[10.5px] font-bold"
+                        :class="v.is_used ? 'bg-slate-200 text-slate-600' : 'bg-emerald-600 text-white'"
                       >
-                        {{ h.is_used ? `ใช้สิทธิ์แล้ว (${formatDateTime(h.used_at)})` : 'กดเพื่อแสดงบัตรรับสิทธิ์หน้าร้าน →' }}
+                        {{ v.is_used ? `ใช้สิทธิ์แล้ว (${formatDateTime(v.used_at)})` : 'เปิดบัตร E-Voucher / จองคิวใช้สิทธิ์ →' }}
                       </span>
                     </div>
-                    <span
-                      class="font-bold shrink-0"
-                      :class="h.type === 'ได้รับ' ? 'text-emerald-600' : 'text-rose-600'"
-                    >
-                      {{ h.type === 'ได้รับ' ? `+${h.points}` : `-${h.points}` }} แต้ม
+                    <span class="font-bold shrink-0 text-xs text-amber-700">
+                      {{ Number(v.points).toLocaleString() }} แต้ม
                     </span>
                   </div>
                 </div>
+                <p v-else class="text-xs text-slate-400 text-center py-6">คุณยังไม่มีสิทธิ์ E-Voucher ที่แลกไว้</p>
+              </div>
+
+              <!-- TAB 3: ใช้แต้มแลกโปรโมชั่น -->
+              <div v-else-if="portalTab === 'redeem'" class="space-y-2">
+                <div v-if="shop?.promotions?.length" class="space-y-2">
+                  <div
+                    v-for="promo in shop.promotions"
+                    :key="promo.id"
+                    class="flex items-center justify-between gap-3 p-3 rounded-xl bg-amber-50/80 border border-amber-200/80"
+                  >
+                    <div class="min-w-0 space-y-0.5">
+                      <span
+                        class="inline-block text-[10px] font-bold px-2 py-0.5 rounded"
+                        :style="getPromoTagStyle(promo.type)"
+                      >
+                        {{ getPromoTypeText(promo) }}
+                      </span>
+                      <p class="font-bold text-slate-800 text-xs sm:text-sm truncate">{{ promo.name }}</p>
+                      <p class="text-[11px] text-amber-800">
+                        ใช้ {{ promo.points_required }} แต้ม
+                        <span v-if="promo.type === 'free_service' && promo.service">
+                          • บริการ {{ promo.service.name }} ({{ promo.service.duration_minutes }} น.)
+                        </span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      @click="redeemPromo(promo)"
+                      :disabled="Number(portalData.customer.points) < Number(promo.points_required)"
+                      class="px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer disabled:opacity-40"
+                      :class="Number(portalData.customer.points) >= Number(promo.points_required)
+                        ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                        : 'bg-slate-200 text-slate-500'"
+                    >
+                      {{ Number(portalData.customer.points) >= Number(promo.points_required) ? 'แลกสิทธิ์' : 'แต้มไม่พอ' }}
+                    </button>
+                  </div>
+                </div>
+                <p v-else class="text-xs text-slate-400 text-center py-6">ยังไม่มีโปรโมชั่นแลกแต้มในขณะนี้</p>
+              </div>
+
+              <!-- TAB 4: ประวัติคะแนนสะสม (แต้มเข้า-ออกแยกต่างหาก) -->
+              <div v-else-if="portalTab === 'history'" class="space-y-2">
+                <div v-if="portalData.histories?.length" class="space-y-2">
+                  <div
+                    v-for="h in portalData.histories"
+                    :key="h.id"
+                    class="flex items-center justify-between text-xs px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/70"
+                  >
+                    <div class="min-w-0 pr-2">
+                      <p class="text-slate-800 font-semibold truncate">{{ h.note }}</p>
+                      <p v-if="h.created_at" class="text-[10.5px] text-slate-400 mt-0.5">
+                        {{ formatDateTime(h.created_at) }}
+                      </p>
+                    </div>
+                    <span
+                      class="font-extrabold shrink-0"
+                      :class="h.type === 'ได้รับ' ? 'text-emerald-600' : 'text-rose-600'"
+                    >
+                      {{ h.type === 'ได้รับ' ? `+${Number(h.points).toLocaleString()}` : `-${Number(h.points).toLocaleString()}` }} แต้ม
+                    </span>
+                  </div>
+                </div>
+                <p v-else class="text-xs text-slate-400 text-center py-6">ยังไม่มีประวัติคะแนนสะสม</p>
               </div>
             </div>
           </template>
@@ -513,11 +786,10 @@
     </div>
 
     <!-- ========================================================= -->
-    <!-- MODAL 3: บัตรคูปองแลกสิทธิ์ (E-Voucher) แสดงให้พนักงานหน้าร้านดู -->
+    <!-- MODAL 3: บัตรคูปองแลกสิทธิ์ (E-Voucher) พร้อมปุ่มจองคิวใช้สิทธิ์ -->
     <!-- ========================================================= -->
     <div v-if="activeVoucher" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 z-[60]">
       <div class="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden border border-slate-100">
-        <!-- ส่วนหัวบัตร -->
         <div
           :style="{ backgroundColor: activeVoucher.is_used ? '#64748b' : (shop?.theme_color || '#059669') }"
           class="p-5 text-white text-center relative"
@@ -531,14 +803,7 @@
           </div>
         </div>
 
-        <!-- รายละเอียดเวลาและสถานะ -->
         <div class="p-5 space-y-3 text-sm">
-          <!-- นาฬิกาเวลาจริงวิ่งวินาที ป้องกันการแคปหน้าจอเก่ามาใช้ -->
-          <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 text-center">
-            <p class="text-[11px] text-slate-500">เวลาปัจจุบัน (แสดงให้พนักงานตรวจสอบ)</p>
-            <p class="text-lg font-mono font-extrabold text-slate-800 mt-0.5">{{ liveClockText }}</p>
-          </div>
-
           <div class="space-y-2 text-xs border-t border-b border-dashed border-slate-200 py-3">
             <div class="flex justify-between">
               <span class="text-slate-500">ชื่อลูกค้า:</span>
@@ -558,14 +823,36 @@
             </div>
           </div>
 
-          <!-- ป้ายสถานะใหญ่ -->
-          <div
-            v-if="!activeVoucher.is_used"
-            class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-center"
-          >
-            <p class="text-xs font-extrabold text-amber-800">สถานะ: ยังไม่ได้ใช้สิทธิ์ (รอรับบริการ)</p>
-            <p class="text-[11px] text-amber-700 mt-0.5">ยื่นหน้าจอนี้ให้พนักงานหน้าร้านเพื่อกดยืนยันใช้สิทธิ์</p>
-          </div>
+          <template v-if="!activeVoucher.is_used">
+            <button
+              v-if="resolveVoucherPromo(activeVoucher)?.type === 'free_service'"
+              type="button"
+              @click="bookWithVoucher(activeVoucher)"
+              :style="{ backgroundColor: shop?.theme_color || '#059669' }"
+              class="w-full py-3 rounded-2xl text-white font-bold text-sm shadow-sm cursor-pointer"
+            >
+              จองคิวใช้สิทธิ์บริการฟรีนี้ทันที &rarr;
+            </button>
+
+            <button
+              v-else-if="resolveVoucherPromo(activeVoucher)?.type === 'discount'"
+              type="button"
+              @click="bookWithVoucher(activeVoucher)"
+              :style="{ backgroundColor: shop?.theme_color || '#059669' }"
+              class="w-full py-3 rounded-2xl text-white font-bold text-sm shadow-sm cursor-pointer"
+            >
+              ใช้ส่วนลดนี้จองคิวออนไลน์ &rarr;
+            </button>
+
+            <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-center">
+              <p class="text-xs font-extrabold text-amber-800">สถานะ: ยังไม่ได้ใช้สิทธิ์ (รอรับบริการ)</p>
+              <p class="text-[11px] text-amber-700 mt-0.5">
+                {{ resolveVoucherPromo(activeVoucher)?.type === 'free_service'
+                  ? 'กดปุ่มด้านบนเพื่อเลือกวัน-เวลาจองคิวช่าง หรือยื่นหน้าจอนี้ให้พนักงานหน้าร้าน'
+                  : 'ยื่นหน้าจอนี้ให้พนักงานหน้าร้านเพื่อกดยืนยันใช้สิทธิ์' }}
+              </p>
+            </div>
+          </template>
 
           <div
             v-else
@@ -606,7 +893,6 @@ const { data: shop, pending, error, refresh } = await useFetch<any>(
   { headers: ngrokHeaders }
 )
 
-// เช็กสิทธิ์สะสมแต้มจากแพ็คเกจของร้าน
 const isPackageExpired = computed(() => {
   if (!shop.value?.package_expired_at) return false
   const exp = new Date(shop.value.package_expired_at)
@@ -634,11 +920,56 @@ const canUsePoints = computed(() => {
   return allowed.includes('promotions') || allowed.includes('points') || allowed.includes('loyalty')
 })
 
+const totalDealsCount = computed(() => {
+  const cCount = shop.value?.coupons?.length || 0
+  const pCount = canUsePoints.value ? (shop.value?.promotions?.length || 0) : 0
+  return cCount + pCount
+})
+
+const isDealsOpen = ref(false)
+const dealsTab = ref<'coupons' | 'promotions'>('coupons')
+
+const openDealsModal = (tab: 'coupons' | 'promotions') => {
+  dealsTab.value = tab
+  isDealsOpen.value = true
+}
+
+const useCouponAndBook = async (code: string) => {
+  await navigator.clipboard.writeText(code).catch(() => {})
+  isDealsOpen.value = false
+  appliedVoucher.value = null
+  bookingForm.coupon_code = code
+  await openBookingModal()
+}
+
+const goRedeemFromDeals = async () => {
+  isDealsOpen.value = false
+  await openCustomerPortal('redeem')
+}
+
+const getPromoTypeText = (promo: any) => {
+  if (promo?.type === 'free_service') return 'บริการฟรี (จองคิวช่าง)'
+  if (promo?.type === 'discount') {
+    const val = Number(promo.discount_value || 0)
+    return promo.discount_type === 'percent' ? `ส่วนลด ${val}%` : `ส่วนลด ฿${val.toLocaleString()}`
+  }
+  return 'ของแถมหน้าร้าน'
+}
+
+const getPromoTagStyle = (type?: string) => {
+  if (type === 'free_service') {
+    return { backgroundColor: '#e0e7ff', color: '#3730a3' }
+  }
+  if (type === 'discount') {
+    return { backgroundColor: '#d1fae5', color: '#065f46' }
+  }
+  return { backgroundColor: '#fef3c7', color: '#92400e' }
+}
+
 const activeLiffId = computed(() => (shop.value?.liff_id || '').trim())
 const lineUserIdStorageKey = `line_user_id_${shopUrl}`
 const lineNameStorageKey = `line_display_name_${shopUrl}`
 
-// คืนค่าวันที่ปัจจุบัน YYYY-MM-DD ตามเวลาท้องถิ่นเครื่องผู้ใช้
 const getTodayLocalStr = () => {
   const now = new Date()
   const y = now.getFullYear()
@@ -652,13 +983,14 @@ const lineDisplayName = ref('')
 let liffInitPromise: Promise<void> | null = null
 let initializedLiffId = ''
 
-// State สำหรับ Modal จองคิว
 const isBookingOpen = ref(false)
 const loadingSlots = ref(false)
 const submittingBooking = ref(false)
 const publicSlots = ref<any[]>([])
 const nowTimestamp = ref(Date.now())
 let slotClockTimer: ReturnType<typeof setInterval> | null = null
+
+const appliedVoucher = ref<any>(null)
 
 const bookingForm = reactive({
   service_id: '' as number | '',
@@ -671,13 +1003,11 @@ const bookingForm = reactive({
   line_user_id: '',
 })
 
-// แสดงเวลาปัจจุบัน HH:mm
 const currentTimeText = computed(() => {
   const d = new Date(nowTimestamp.value)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 })
 
-// กรองเฉพาะช่วงเวลาที่ยังไม่ผ่านเวลาปัจจุบัน (ถ้าจองวันที่เป็นวันนี้)
 const availableFutureSlots = computed(() => {
   if (!publicSlots.value?.length) return []
 
@@ -697,7 +1027,6 @@ const availableFutureSlots = computed(() => {
   })
 })
 
-// หากเวลาที่ลูกค้าเลือกไว้ล่วงหน้าเกิดเลยเวลาปัจจุบันไปแล้ว ให้ล้างค่าที่เลือกอัตโนมัติ
 watch(availableFutureSlots, (slots) => {
   if (bookingForm.start_time && !slots.some((s) => s.time === bookingForm.start_time)) {
     bookingForm.start_time = ''
@@ -738,7 +1067,6 @@ onMounted(() => {
   bookingForm.line_user_id = localStorage.getItem(lineUserIdStorageKey) || ''
   lineDisplayName.value = localStorage.getItem(lineNameStorageKey) || ''
 
-  // อัปเดตเวลาปัจจุบันทุก 15 วินาทีเพื่อให้ตารางเวลาว่างอัปเดตตามเวลาจริงเสมอ
   slotClockTimer = setInterval(() => {
     nowTimestamp.value = Date.now()
   }, 15000)
@@ -764,9 +1092,36 @@ const matchedCouponObj = computed(() => {
   return (shop.value?.coupons || []).find((c: any) => c.code === code) || null
 })
 
+const resolveVoucherPromo = (voucher: any) => {
+  if (!voucher) return null
+  if (voucher.promotion) return voucher.promotion
+  const promoName = String(voucher.note || '').replace('แลกโปรโมชั่น: ', '').trim()
+  if (!promoName || !Array.isArray(shop.value?.promotions)) return null
+  return shop.value.promotions.find((p: any) => p.name.trim() === promoName) || null
+}
+
+const appliedVoucherPromo = computed(() => resolveVoucherPromo(appliedVoucher.value))
+const appliedVoucherType = computed(() => appliedVoucherPromo.value?.type || null)
+
 const previewDiscount = computed(() => {
-  if (!selectedServiceObj.value || !matchedCouponObj.value) return 0
+  if (!selectedServiceObj.value) return 0
   const price = Number(selectedServiceObj.value.price) || 0
+
+  if (appliedVoucher.value && appliedVoucherPromo.value) {
+    const promo = appliedVoucherPromo.value
+    if (promo.type === 'free_service') {
+      return price
+    }
+    if (promo.type === 'discount') {
+      const disc =
+        promo.discount_type === 'percent'
+          ? Math.round((price * Number(promo.discount_value || 0)) / 100)
+          : Number(promo.discount_value || 0)
+      return Math.min(price, disc)
+    }
+  }
+
+  if (!matchedCouponObj.value) return 0
   const c = matchedCouponObj.value
   const disc =
     c.discount_type === 'percent'
@@ -780,15 +1135,29 @@ const previewNetPrice = computed(() => {
   return Math.max(0, Number(selectedServiceObj.value.price) - previewDiscount.value)
 })
 
-const openBookingModal = async (serviceId?: number) => {
+const clearAppliedVoucher = () => {
+  appliedVoucher.value = null
+}
+
+const openBookingModal = async (serviceId?: number, keepVoucher = false) => {
   nowTimestamp.value = Date.now()
   await ensureLiffSynced()
+  if (!keepVoucher) {
+    appliedVoucher.value = null
+  }
   bookingForm.service_id = serviceId || shop.value?.services?.[0]?.id || ''
   bookingForm.staff_id = ''
   bookingForm.booking_date = getTodayLocalStr()
   bookingForm.start_time = ''
-  bookingForm.first_name = localStorage.getItem('customer_name') || lineDisplayName.value || ''
-  bookingForm.phone = localStorage.getItem('customer_phone') || ''
+  bookingForm.first_name =
+    portalData.value?.customer?.first_name ||
+    localStorage.getItem('customer_name') ||
+    lineDisplayName.value ||
+    ''
+  bookingForm.phone =
+    portalData.value?.customer?.phone ||
+    localStorage.getItem('customer_phone') ||
+    ''
   if (!bookingForm.line_user_id) {
     bookingForm.line_user_id = localStorage.getItem(lineUserIdStorageKey) || ''
   }
@@ -797,7 +1166,22 @@ const openBookingModal = async (serviceId?: number) => {
 }
 
 const openBookingWithService = (serviceId: number) => {
-  openBookingModal(serviceId)
+  openBookingModal(serviceId, false)
+}
+
+const bookWithVoucher = async (voucher: any) => {
+  const promo = resolveVoucherPromo(voucher)
+  appliedVoucher.value = voucher
+  bookingForm.coupon_code = ''
+
+  const targetServiceId =
+    promo?.type === 'free_service' && promo?.service_id
+      ? Number(promo.service_id)
+      : shop.value?.services?.[0]?.id
+
+  closeVoucherModal()
+  isPortalOpen.value = false
+  await openBookingModal(targetServiceId, true)
 }
 
 const fetchPublicSlots = async () => {
@@ -832,6 +1216,10 @@ const fetchPublicSlots = async () => {
 const submitOnlineBooking = async () => {
   submittingBooking.value = true
   try {
+    const voucherCode = appliedVoucher.value
+      ? `#RED-${String(appliedVoucher.value.id).padStart(4, '0')}`
+      : null
+
     const created: any = await $fetch(`${apiBase}/public/shops/${shopUrl}/bookings`, {
       method: 'POST',
       headers: ngrokHeaders,
@@ -840,6 +1228,8 @@ const submitOnlineBooking = async () => {
         service_id: Number(bookingForm.service_id),
         staff_id: bookingForm.staff_id ? Number(bookingForm.staff_id) : undefined,
         line_user_id: bookingForm.line_user_id || null,
+        redemption_id: appliedVoucher.value ? Number(appliedVoucher.value.id) : undefined,
+        voucher_code: voucherCode || undefined,
       },
     })
 
@@ -848,6 +1238,7 @@ const submitOnlineBooking = async () => {
     if (bookingForm.line_user_id) {
       localStorage.setItem(lineUserIdStorageKey, bookingForm.line_user_id)
     }
+    appliedVoucher.value = null
     isBookingOpen.value = false
     await refresh()
 
@@ -858,7 +1249,8 @@ const submitOnlineBooking = async () => {
         <div style="font-size: 14px; color: #334155; line-height: 1.6;">
           <p><strong>บริการ:</strong> ${created.service?.name}</p>
           <p><strong>วันที่:</strong> ${formatDate(created.booking_date)} เวลา <strong>${created.start_time} - ${created.end_time} น.</strong></p>
-          <p><strong>ช่างผู้ให้บริการ:</strong> ${created.staff?.name}</p>
+          <p><strong>ผู้ให้บริการ:</strong> ${created.staff?.name}</p>
+          ${voucherCode ? `<p style="color: #b45309;"><strong>สิทธิ์ที่แนบ:</strong> E-Voucher ${voucherCode}</p>` : ''}
           <p><strong>ยอดชำระหน้าร้าน:</strong> ฿${Number(created.net_price).toLocaleString()}</p>
         </div>
       `,
@@ -882,27 +1274,35 @@ const submitOnlineBooking = async () => {
   }
 }
 
-const copyCoupon = async (code: string) => {
-  await navigator.clipboard.writeText(code)
-  bookingForm.coupon_code = code
-  Swal.fire({
-    toast: true,
-    position: 'top-end',
-    icon: 'success',
-    title: `คัดลอกโค้ด "${code}" และใส่ในฟอร์มจองคิวให้แล้ว!`,
-    showConfirmButton: false,
-    timer: 2200,
-  })
-}
-
-// =========================================================
-// State สำหรับ Modal เช็กคิว / แต้มสะสม & บัตร E-Voucher
-// =========================================================
 const isPortalOpen = ref(false)
+const portalTab = ref<'bookings' | 'vouchers' | 'redeem' | 'history'>('bookings')
 const loadingPortal = ref(false)
 const portalPhone = ref('')
 const portalData = ref<any>(null)
 const linePortalNotFound = ref(false)
+
+// 1. นับเฉพาะคิวที่สถานะ 'รอรับบริการ'
+const waitingBookingsCount = computed(() => {
+  if (!Array.isArray(portalData.value?.bookings)) return 0
+  return portalData.value.bookings.filter((b: any) => b.status === 'รอรับบริการ').length
+})
+
+// 2. แยกเฉพาะรายการสิทธิ์ E-Voucher ที่แลกไว้ และนับเฉพาะใบที่ยังไม่ใช้
+const voucherList = computed(() => {
+  if (!Array.isArray(portalData.value?.histories)) return []
+  return portalData.value.histories.filter((h: any) => h.type === 'ใช้ไป')
+})
+
+const unusedVoucherCount = computed(() => {
+  return voucherList.value.filter((v: any) => !v.is_used).length
+})
+
+// 3. นับเฉพาะโปรโมชั่นที่แต้มของลูกค้าเพียงพอสำหรับแลกได้ในตอนนี้
+const redeemablePromoCount = computed(() => {
+  if (!Array.isArray(shop.value?.promotions) || !portalData.value?.customer) return 0
+  const myPoints = Number(portalData.value.customer.points) || 0
+  return shop.value.promotions.filter((p: any) => myPoints >= Number(p.points_required || 0)).length
+})
 
 const activeVoucher = ref<any>(null)
 const liveClockText = ref('')
@@ -951,19 +1351,15 @@ const syncPortalSilent = async () => {
     )
     portalData.value = res
 
-    // หากลูกค้าเปิดบัตร E-Voucher ค้างอยู่ ให้อัปเดตสถานะในบัตรทันที
     if (activeVoucher.value && Array.isArray(res?.histories)) {
       const updated = res.histories.find((h: any) => h.id === activeVoucher.value.id)
       if (updated) {
         activeVoucher.value = updated
       }
     }
-  } catch {
-    // ข้ามหากเครือข่ายสะดุดชั่วคราว
-  }
+  } catch {}
 }
 
-// เปิด/ปิดการซิงก์อัตโนมัติเมื่อเปิดหรือปิดหน้า Portal / บัตร E-Voucher
 watch([isPortalOpen, activeVoucher], ([portalOpen, voucherOpen]) => {
   if (portalOpen || voucherOpen) {
     if (!portalPollTimer) {
@@ -1009,7 +1405,8 @@ const searchByLineId = async () => {
   }
 }
 
-const openCustomerPortal = async () => {
+const openCustomerPortal = async (defaultTab: 'bookings' | 'vouchers' | 'redeem' | 'history' = 'bookings') => {
+  portalTab.value = defaultTab
   portalPhone.value = localStorage.getItem('customer_phone') || ''
   portalData.value = null
   linePortalNotFound.value = false
@@ -1084,6 +1481,8 @@ const redeemPromo = async (promo: any) => {
       await searchByPhone()
     }
 
+    portalTab.value = 'vouchers'
+
     const latestVoucher =
       res?.redemption ||
       portalData.value?.histories?.find((h: any) => h.type === 'ใช้ไป')
@@ -1110,15 +1509,22 @@ const formatDate = (dateStr: string) => {
   })
 }
 
-const formatDateTime = (dateStr: string) => {
+const formatDateTime = (dateStr: any) => {
   if (!dateStr) return '-'
-  return new Date(dateStr).toLocaleString('th-TH', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }) + ' น.'
+
+  const parsed = new Date(dateStr)
+  if (Number.isNaN(parsed.getTime())) return String(dateStr)
+
+  const thaiTime = new Date(parsed.getTime() + 14 * 60 * 60 * 1000)
+
+  const thMonths = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
+  const day = thaiTime.getUTCDate()
+  const month = thMonths[thaiTime.getUTCMonth()]
+  const year = thaiTime.getUTCFullYear() + 543
+  const hour = String(thaiTime.getUTCHours()).padStart(2, '0')
+  const minute = String(thaiTime.getUTCMinutes()).padStart(2, '0')
+
+  return `${day} ${month} ${year} ${hour}:${minute} น.`
 }
 </script>
 
@@ -1143,12 +1549,37 @@ const formatDateTime = (dateStr: string) => {
 
 .shop-banner {
   width: 100%;
-  height: 190px;
+  height: 155px;
   background-color: #e2e8f0;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
-/* ป้องกัน iPhone/iOS ซูมค้างเวลาแตะพิมพ์ในช่องกรอกข้อมูล */
+.vertical-scroll-box::-webkit-scrollbar {
+  width: 4px;
+}
+.vertical-scroll-box::-webkit-scrollbar-track {
+  background: transparent;
+}
+.vertical-scroll-box::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 999px;
+}
+
+.sticky-bottom-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin-top: auto;
+  padding: 12px 18px calc(14px + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid #f1f5f9;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 @media screen and (max-width: 767px) {
   :deep(input),
   :deep(select),
@@ -1160,11 +1591,11 @@ const formatDateTime = (dateStr: string) => {
 @media (min-width: 640px) {
   .shop-page-bg {
     background-color: #f1f5f9;
-    padding: 32px 16px;
+    padding: 28px 16px;
   }
 
   .shop-container {
-    max-width: 520px;
+    max-width: 500px;
   }
 
   .shop-card {
@@ -1176,7 +1607,7 @@ const formatDateTime = (dateStr: string) => {
   }
 
   .shop-banner {
-    height: 200px;
+    height: 180px;
   }
 }
 

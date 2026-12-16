@@ -41,26 +41,31 @@ export class BookingsService {
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   }
 
-  // 1. ดึงรายการคิวทั้งหมดของร้าน (สำหรับ Admin)
-findAllByShop(shopId: number, date?: string) {
+  // 1. ดึงรายการคิวทั้งหมดของร้าน (ส่ง promotion, redemption_id, voucher_code ไปด้วย)
+  findAllByShop(shopId: number, date?: string) {
     const where: any = { shop_id: shopId };
     if (date) where.booking_date = date;
 
     return this.bookingRepo.find({
       where,
-      relations: { service: true, staff: true, customer: true, coupon: true },
-      order: { id: 'DESC' }, // คิวที่เพิ่งจองเข้ามาล่าสุดอยู่บนสุดเสมอ
+      relations: {
+        service: true,
+        staff: true,
+        customer: true,
+        coupon: true,
+        promotion: true,
+      },
+      order: { id: 'DESC' },
     });
   }
 
-  // 2. เช็กช่วงเวลาที่ว่างของพนักงานในวันที่เลือก (ใช้ร่วมกันทั้ง Online และ Walk-in)
- async getAvailableSlots(
+  // 2. เช็กช่วงเวลาที่ว่างของพนักงานในวันที่เลือก
+  async getAvailableSlots(
     shopId: number,
     date: string,
     serviceId: number,
     staffId?: number,
   ) {
-    // ป้องกันการส่ง NaN เข้าไปคิวรีใน PostgreSQL
     if (!serviceId || Number.isNaN(Number(serviceId)) || !date) {
       return [];
     }
@@ -138,7 +143,6 @@ findAllByShop(shopId: number, date?: string) {
     return slots;
   }
 
-  // เรียกใช้เมธอดนี้ต่อท้ายตอนสร้างการจองคิวสำเร็จ (createPublicBooking)
   async sendLinePushMessage(
     channelAccessToken: string,
     lineUserId: string,
@@ -168,7 +172,7 @@ findAllByShop(shopId: number, date?: string) {
     }
   }
 
-  // 3. สร้างการจองคิวใหม่ (ใช้ Transaction + Pessimistic Lock กันคิวชน 100%)
+  // 3. สร้างการจองคิวใหม่ (รองรับทั้งคูปองส่วนลดปกติ และ E-Voucher โปรโมชั่นแลกแต้ม)
   async createBooking(
     shopId: number,
     payload: {
@@ -182,9 +186,10 @@ findAllByShop(shopId: number, date?: string) {
       phone: string;
       line_user_id?: string;
       coupon_code?: string;
+      redemption_id?: number;
+      voucher_code?: string;
     },
   ) {
-    console.log('createBooking payload:', payload);
     const cleanPhone = (payload.phone || '').trim();
     if (!cleanPhone || !payload.first_name?.trim()) {
       throw new BadRequestException('กรุณากรอกชื่อและเบอร์โทรศัพท์ลูกค้า');
@@ -299,8 +304,71 @@ findAllByShop(shopId: number, date?: string) {
         const originalPrice = Number(service.price) || 0;
         let discountAmount = 0;
         let appliedCoupon: Coupon | null = null;
+        let appliedRedemption: PointHistory | null = null;
+        let appliedPromotion: Promotion | null = null;
+        let resolvedVoucherCode: string | null = null;
 
-        if (payload.coupon_code && payload.coupon_code.trim()) {
+        // กรณี A: ใช้สิทธิ์ E-Voucher จากการแลกแต้มโปรโมชั่น
+        if (payload.redemption_id) {
+          const redemption = await manager.findOne(PointHistory, {
+            where: {
+              id: Number(payload.redemption_id),
+              shop_id: shopId,
+              type: 'ใช้ไป',
+            },
+            lock: { mode: 'pessimistic_write' },
+          });
+
+          if (!redemption) {
+            throw new BadRequestException('ไม่พบสิทธิ์ E-Voucher ที่เลือก');
+          }
+          if (redemption.is_used) {
+            throw new BadRequestException('สิทธิ์ E-Voucher นี้ถูกใช้งานไปแล้ว');
+          }
+
+          const promo = redemption.promotion_id
+            ? await manager.findOneBy(Promotion, {
+                id: redemption.promotion_id,
+                shop_id: shopId,
+              })
+            : null;
+
+          if (!promo) {
+            throw new BadRequestException('ไม่พบข้อมูลโปรโมชั่นของสิทธิ์นี้');
+          }
+
+          if (promo.type === 'free_service') {
+            if (promo.service_id && Number(promo.service_id) !== service.id) {
+              throw new BadRequestException(
+                'บริการที่เลือกไม่ตรงกับสิทธิ์บริการฟรีของโปรโมชั่นนี้',
+              );
+            }
+            discountAmount = originalPrice;
+          } else if (promo.type === 'discount') {
+            if (promo.discount_type === 'percent') {
+              discountAmount = Math.round(
+                (originalPrice * Number(promo.discount_value || 0)) / 100,
+              );
+            } else {
+              discountAmount = Number(promo.discount_value || 0);
+            }
+            if (discountAmount > originalPrice) discountAmount = originalPrice;
+          } else {
+            throw new BadRequestException(
+              'สิทธิ์ของแถมหน้าร้านไม่สามารถใช้จองคิวออนไลน์ได้ กรุณายื่นหน้าจอรับที่หน้าร้าน',
+            );
+          }
+
+          redemption.is_used = true;
+          redemption.used_at = new Date();
+          appliedRedemption = redemption;
+          appliedPromotion = promo;
+          resolvedVoucherCode =
+            payload.voucher_code ||
+            `#RED-${String(redemption.id).padStart(4, '0')}`;
+        }
+        // กรณี B: ใช้โค้ดคูปองส่วนลดปกติ
+        else if (payload.coupon_code && payload.coupon_code.trim()) {
           const cleanCode = payload.coupon_code.trim().toUpperCase();
           const coupon = await manager.findOne(Coupon, {
             where: { shop_id: shopId, code: cleanCode },
@@ -347,6 +415,9 @@ findAllByShop(shopId: number, date?: string) {
           staff_id: selectedStaff.id,
           customer_id: customer.id,
           coupon_id: appliedCoupon ? appliedCoupon.id : null,
+          promotion_id: appliedPromotion ? appliedPromotion.id : null,
+          redemption_id: appliedRedemption ? appliedRedemption.id : null,
+          voucher_code: resolvedVoucherCode,
           booking_date: payload.booking_date,
           start_time: payload.start_time,
           end_time: endTimeStr,
@@ -358,20 +429,37 @@ findAllByShop(shopId: number, date?: string) {
         });
 
         const saved = await manager.save(Booking, booking);
+
+        if (appliedRedemption) {
+          appliedRedemption.booking_id = saved.id;
+          await manager.save(PointHistory, appliedRedemption);
+        }
+
         const fullBooking = await manager.findOne(Booking, {
           where: { id: saved.id },
-          relations: { service: true, staff: true, customer: true, coupon: true },
+          relations: {
+            service: true,
+            staff: true,
+            customer: true,
+            coupon: true,
+            promotion: true,
+          },
         });
 
         return { fullBooking, shop };
       },
     );
 
-    // ส่งข้อความยืนยันเข้าแชท LINE ของลูกค้าทันทีหลัง Transaction บันทึกสำเร็จ
     const accessToken = (shop as any)?.line_channel_access_token;
     const lineUserId = fullBooking?.customer?.line_user_id;
 
     if (lineUserId && accessToken) {
+      const promoLine = fullBooking.voucher_code
+        ? `สิทธิ์ที่ใช้: ${fullBooking.voucher_code} (${fullBooking.promotion?.name || 'โปรโมชั่นแลกแต้ม'})`
+        : fullBooking.coupon
+          ? `คูปองที่ใช้: ${fullBooking.coupon.code}`
+          : null;
+
       const msg = [
         `✅ จองคิวสำเร็จเรียบร้อย!`,
         `ร้าน: ${shop.name}`,
@@ -379,6 +467,7 @@ findAllByShop(shopId: number, date?: string) {
         `วันที่: ${fullBooking.booking_date}`,
         `เวลา: ${fullBooking.start_time} - ${fullBooking.end_time} น.`,
         `ช่างผู้ให้บริการ: ${fullBooking.staff?.name}`,
+        ...(promoLine ? [promoLine] : []),
         `ยอดชำระหน้าร้าน: ฿${Number(fullBooking.net_price).toLocaleString()}`,
         ``,
         `ขอบคุณที่ใช้บริการครับ 🙏`,
@@ -390,9 +479,7 @@ findAllByShop(shopId: number, date?: string) {
     return fullBooking;
   }
 
- 
-
-  // 4. อัปเดตสถานะคิว (ถ้าเปลี่ยนเป็น 'เสร็จสิ้น' จะแจกแต้มให้ลูกค้าอัตโนมัติ)
+  // 4. อัปเดตสถานะคิว (ถ้าเสร็จสิ้นจะแจกแต้ม / ถ้ายกเลิกจะคืนสิทธิ์ E-Voucher)
   async updateStatus(shopId: number, bookingId: number, status: string) {
     const allowedStatuses = ['รอรับบริการ', 'กำลังนวด', 'เสร็จสิ้น', 'ยกเลิก'];
     if (!allowedStatuses.includes(status)) {
@@ -407,6 +494,20 @@ findAllByShop(shopId: number, date?: string) {
       if (!booking) throw new NotFoundException('ไม่พบรายการจองคิวนี้');
 
       booking.status = status;
+
+      // หากยกเลิกคิวที่ใช้สิทธิ์ E-Voucher ให้คืนสิทธิ์กลับไปให้ลูกค้าใช้จองใหม่ได้
+      if (status === 'ยกเลิก' && booking.redemption_id) {
+        const redemption = await manager.findOneBy(PointHistory, {
+          id: booking.redemption_id,
+          shop_id: shopId,
+        });
+        if (redemption && redemption.is_used) {
+          redemption.is_used = false;
+          redemption.used_at = null;
+          redemption.booking_id = null;
+          await manager.save(PointHistory, redemption);
+        }
+      }
 
       if (status === 'เสร็จสิ้น' && !booking.points_awarded) {
         const earnedPoints = Number(booking.service?.points) || 0;
@@ -433,7 +534,7 @@ findAllByShop(shopId: number, date?: string) {
     });
   }
 
- // 5. ลูกค้าเช็กคิวของฉัน + แต้มสะสม + ประวัติแต้ม (ค้นหาจาก line_user_id เป็นหลัก ถ้าไม่มีค่อยหาจากเบอร์โทร)
+  // 5. ลูกค้าเช็กคิวของฉัน + แต้มสะสม + ประวัติแต้ม
   async getCustomerPortal(
     shopId: number,
     query: { phone?: string; line_user_id?: string },
@@ -475,7 +576,7 @@ findAllByShop(shopId: number, date?: string) {
     return { customer, bookings, histories };
   }
 
- // 6. ลูกค้ากดแลกโปรโมชั่นด้วยแต้มสะสม
+  // 6. ลูกค้ากดแลกโปรโมชั่นด้วยแต้มสะสม
   async redeemPromotion(shopId: number, phone: string, promotionId: number) {
     return this.dataSource.transaction(async (manager) => {
       const customer = await manager.findOne(Customer, {
@@ -522,7 +623,7 @@ findAllByShop(shopId: number, date?: string) {
     });
   }
 
-  // 7. พนักงานหน้าร้าน (Admin) กดยืนยันว่าลูกค้าใช้สิทธิ์โปรโมชั่นแล้ว
+  // 7. พนักงานหน้าร้าน (Admin) กดยืนยันว่าลูกค้าได้รับของแถมหน้าร้านแล้ว
   async markPromotionUsed(shopId: number, historyId: number) {
     const record = await this.pointRepo.findOne({
       where: { id: historyId, shop_id: shopId, type: 'ใช้ไป' },
@@ -541,8 +642,7 @@ findAllByShop(shopId: number, date?: string) {
     return this.pointRepo.save(record);
   }
 
-
-  // 8. ดึงรายการแลกโปรโมชั่นทั้งหมดของร้าน (สำหรับเมนูตรวจรับสิทธิ์ของ Admin)
+  // 8. ดึงรายการแลกของแถมหน้าร้าน (กรองเฉพาะของแถม ไม่รวมบริการฟรีและส่วนลด)
   async getShopRedemptions(shopId: number, status?: 'pending' | 'used') {
     const whereCondition: any = {
       shop_id: shopId,
@@ -555,16 +655,22 @@ findAllByShop(shopId: number, date?: string) {
       whereCondition.is_used = true;
     }
 
-    return this.pointRepo.find({
+    const list = await this.pointRepo.find({
       where: whereCondition,
       relations: {
         customer: true,
         promotion: true,
       },
       order: {
-        is_used: 'ASC', // เอาอันที่ยังไม่ใช้สิทธิ์ขึ้นก่อนเสมอ
-        id: 'DESC',     // เรียงจากรายการล่าสุดลงไป
+        is_used: 'ASC',
+        id: 'DESC',
       },
     });
+
+    return list.filter(
+      (item) =>
+        item.promotion?.type !== 'free_service' &&
+        item.promotion?.type !== 'discount',
+    );
   }
 }

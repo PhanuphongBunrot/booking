@@ -12,6 +12,7 @@ import { Service } from '../../services/entities/service.entity';
 import { Staff } from '../../staffs/entities/staff.entity';
 import { Customer } from './customer.entity';
 import { Coupon } from '../../coupons/entities/coupon.entity';
+import { Promotion } from '../../promotions/entities/promotion.entity';
 
 @Entity('bookings')
 export class Booking {
@@ -46,36 +47,49 @@ export class Booking {
   @JoinColumn({ name: 'customer_id' })
   customer: Customer;
 
-  @Column({ nullable: true })
+  @Column({ type: 'int', nullable: true })
   coupon_id: number | null;
 
   @ManyToOne(() => Coupon, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'coupon_id' })
   coupon: Coupon | null;
 
+  @Column({ type: 'int', nullable: true })
+  promotion_id: number | null;
+
+  @ManyToOne(() => Promotion, { nullable: true, onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'promotion_id' })
+  promotion: Promotion | null;
+
+  @Column({ type: 'int', nullable: true })
+  redemption_id: number | null;
+
+  @Column({ type: 'varchar', length: 30, nullable: true })
+  voucher_code: string | null;
+
   @Column({ type: 'date' })
-  booking_date: string; // วันที่จอง เช่น '2026-12-15'
+  booking_date: string;
 
   @Column({ type: 'varchar', length: 10 })
-  start_time: string; // เวลาเริ่ม เช่น '10:00'
+  start_time: string;
 
   @Column({ type: 'varchar', length: 10 })
-  end_time: string; // เวลาสิ้นสุด เช่น '11:00'
+  end_time: string;
 
   @Column({ type: 'varchar', length: 20, default: 'Online' })
-  booking_type: string; // 'Online' | 'Walk-in'
+  booking_type: string;
 
   @Column({ type: 'varchar', length: 30, default: 'รอรับบริการ' })
-  status: string; // 'รอรับบริการ' | 'กำลังนวด' | 'เสร็จสิ้น' | 'ยกเลิก'
+  status: string;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
-  discount_amount: number; // ส่วนลดที่ได้รับ
+  discount_amount: number;
 
   @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
-  net_price: number; // ยอดสุทธิที่ต้องชำระ
+  net_price: number;
 
   @Column({ type: 'boolean', default: false })
-  points_awarded: boolean; // ป้องกันการแจกแต้มซ้ำถ้ากดเสร็จสิ้นหลายครั้ง
+  points_awarded: boolean;
 
   @CreateDateColumn()
   created_at: Date;
