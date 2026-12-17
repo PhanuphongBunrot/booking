@@ -1,4 +1,10 @@
-import { IsString, IsNotEmpty, IsOptional , IsNumber } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsNumber,
+  IsArray,
+} from 'class-validator';
 
 export class CreateShopDto {
   @IsString()
@@ -63,8 +69,12 @@ export class CreateShopDto {
   @IsNotEmpty()
   close_time: string;
 
+  @IsOptional()
+  @IsArray()
+  @IsNumber({}, { each: true })
+  closed_days?: number[];
 
-@IsOptional()
-@IsNumber()
-package_id?: number | null;
+  @IsOptional()
+  @IsNumber()
+  package_id?: number | null;
 }

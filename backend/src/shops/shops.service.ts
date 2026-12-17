@@ -46,6 +46,10 @@ export class ShopsService {
   async create(createShopDto: CreateShopDto) {
     const shop = this.shopsRepository.create(createShopDto);
 
+    shop.closed_days = Array.isArray(createShopDto.closed_days)
+      ? createShopDto.closed_days
+      : [];
+
     if (createShopDto.package_id) {
       const pkg = await this.packageRepo.findOneBy({
         id: createShopDto.package_id,
@@ -99,6 +103,13 @@ export class ShopsService {
     }
 
     Object.assign(shop, updateShopDto);
+
+    if (updateShopDto.closed_days !== undefined) {
+      shop.closed_days = Array.isArray(updateShopDto.closed_days)
+        ? updateShopDto.closed_days
+        : [];
+    }
+
     await this.shopsRepository.save(shop);
     return this.findOne(id);
   }
@@ -216,6 +227,7 @@ export class ShopsService {
 
     return {
       ...shop,
+      closed_days: Array.isArray(shop.closed_days) ? shop.closed_days : [],
       can_use_points: canUsePoints,
       promotions: activePromotions,
       coupons: activeCoupons,

@@ -58,6 +58,9 @@ export class Shop {
   @Column({ type: 'varchar', length: 10 })
   close_time: string; // เวลาปิดร้าน (เช่น "20:00")
 
+  @Column({ type: 'json', nullable: true })
+  closed_days: number[]; // วันหยุดประจำสัปดาห์ (0=อาทิตย์, 1=จันทร์, ..., 6=เสาร์)
+
   @Column({ nullable: true })
   liff_id: string;
 

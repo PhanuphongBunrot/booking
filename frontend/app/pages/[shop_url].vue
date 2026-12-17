@@ -62,9 +62,17 @@
               />
             </div>
 
-            <div style="display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 9999px; background-color: #ecfdf5; color: #047857; font-size: 11px; font-weight: 700; margin-bottom: 2px;">
-              <span style="width: 6px; height: 6px; border-radius: 9999px; background-color: #10b981;"></span>
-              <span>เปิด {{ shop.open_time }} - {{ shop.close_time }} น.</span>
+            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px; margin-bottom: 2px;">
+              <div style="display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 9999px; background-color: #ecfdf5; color: #047857; font-size: 11px; font-weight: 700;">
+                <span style="width: 6px; height: 6px; border-radius: 9999px; background-color: #10b981;"></span>
+                <span>เปิด {{ shop.open_time }} - {{ shop.close_time }} น.</span>
+              </div>
+              <div
+                v-if="closedDaysText"
+                style="display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 9999px; background-color: #fff1f2; color: #be123c; font-size: 10px; font-weight: 700; border: 1px solid #ffe4e6;"
+              >
+                <span>หยุด: {{ closedDaysText }}</span>
+              </div>
             </div>
           </div>
 
@@ -247,7 +255,7 @@
           </div>
         </div>
 
-        <!-- 4. แถบปุ่มหลักลอยติดขอบล่างเสมอ -->
+        <!-- 4. แถบปุ่มหลักลอยติดขอบล่างเสมอ + Footer แจ้งปัญหาระบบ -->
         <div class="sticky-bottom-bar">
           <button
             @click="openBookingModal()"
@@ -263,6 +271,17 @@
           >
             {{ canUsePoints ? 'ตรวจสอบสถานะคิวของฉัน / สะสมแต้ม' : 'ตรวจสอบสถานะคิวของฉัน' }}
           </button>
+
+          <div style="text-align: center; padding-top: 2px;">
+            <a
+              href="https://lin.ee/5R1s6g2d"
+              target="_blank"
+              rel="noopener noreferrer"
+              style="font-size: 10.5px; color: #94a3b8; text-decoration: none;"
+            >
+              Powered by <strong style="color: #64748b;">MeQ Booking</strong> • แจ้งปัญหาระบบ
+            </a>
+          </div>
         </div>
       </div>
     </div>
@@ -420,14 +439,29 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="min-w-0">
               <label class="block font-semibold text-slate-700 mb-1">2. วันที่ต้องการจอง *</label>
-              <input
-                v-model="bookingForm.booking_date"
-                :min="today"
-                @change="fetchPublicSlots"
-                type="date"
-                required
-                class="w-full max-w-full min-w-0 box-border appearance-none bg-white border border-slate-200 rounded-xl p-2.5 text-slate-800 outline-none focus:border-emerald-500"
-              />
+              <div class="relative w-full">
+                <!-- กล่องแสดงผลวันที่แบบไทย -->
+                <div
+                  class="w-full min-h-[42px] bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-slate-800 flex items-center justify-between gap-2 text-sm"
+                >
+                  <span class="truncate font-medium">
+                    {{ selectedBookingDateThai || 'เลือกวันที่ต้องการจอง' }}
+                  </span>
+                  <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                </div>
+
+                <!-- input date โปร่งใสซ้อนทับเพื่อให้กดเปิดปฏิทินได้ตามปกติ -->
+                <input
+                  v-model="bookingForm.booking_date"
+                  :min="today"
+                  @change="fetchPublicSlots"
+                  type="date"
+                  required
+                  class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </div>
             </div>
 
             <div class="min-w-0">
@@ -446,11 +480,21 @@
           <div>
             <div class="flex items-center justify-between mb-1.5">
               <label class="block font-semibold text-slate-700">4. เลือกเวลาที่ว่าง *</label>
-              <span v-if="bookingForm.booking_date === today" class="text-[11px] text-slate-400">
+              <span v-if="!isSelectedDateClosed && bookingForm.booking_date === today" class="text-[11px] text-slate-400">
                 เวลาปัจจุบัน {{ currentTimeText }} น.
               </span>
             </div>
-            <div v-if="loadingSlots" class="text-xs text-slate-400 py-2">กำลังโหลดตารางเวลาว่าง...</div>
+
+            <!-- แจ้งเตือนเมื่อลูกค้าเลือกตรงกับวันหยุดประจำสัปดาห์ของร้าน -->
+            <div
+              v-if="isSelectedDateClosed"
+              class="text-xs text-rose-700 bg-rose-50 p-3 rounded-xl border border-rose-200 space-y-1"
+            >
+              <p class="font-bold">ร้านปิดให้บริการใน{{ selectedDateDayLabel }} (วันหยุดประจำสัปดาห์)</p>
+              <p class="text-[11px] text-rose-600">กรุณาเลือกวันอื่นที่เปิดให้บริการ (วันหยุดของร้าน: {{ closedDaysText }})</p>
+            </div>
+
+            <div v-else-if="loadingSlots" class="text-xs text-slate-400 py-2">กำลังโหลดตารางเวลาว่าง...</div>
             <div v-else-if="availableFutureSlots.length" class="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-36 overflow-y-auto p-1">
               <button
                 v-for="slot in availableFutureSlots"
@@ -524,7 +568,7 @@
             </button>
             <button
               type="submit"
-              :disabled="submittingBooking || !bookingForm.start_time"
+              :disabled="submittingBooking || isSelectedDateClosed || !bookingForm.start_time"
               :style="{ backgroundColor: shop?.theme_color || '#059669' }"
               class="px-5 py-2.5 text-white rounded-xl font-semibold cursor-pointer disabled:opacity-50"
             >
@@ -907,6 +951,51 @@ const { data: shop, pending, error, refresh } = await useFetch<any>(
   { headers: ngrokHeaders }
 )
 
+// =========================================================
+// จัดการวันหยุดประจำสัปดาห์ของร้าน (0=อาทิตย์, 1=จันทร์, ..., 6=เสาร์)
+// =========================================================
+const DAY_LABELS: Record<number, string> = {
+  0: 'วันอาทิตย์',
+  1: 'วันจันทร์',
+  2: 'วันอังคาร',
+  3: 'วันพุธ',
+  4: 'วันพฤหัสบดี',
+  5: 'วันศุกร์',
+  6: 'วันเสาร์',
+}
+
+const closedDaysList = computed<number[]>(() => {
+  const raw = shop.value?.closed_days
+  if (!raw) return []
+  if (Array.isArray(raw)) {
+    return raw.map((d) => Number(d)).filter((n) => !Number.isNaN(n) && n >= 0 && n <= 6)
+  }
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        return parsed.map((d) => Number(d)).filter((n) => !Number.isNaN(n) && n >= 0 && n <= 6)
+      }
+    } catch {}
+  }
+  return []
+})
+
+const closedDaysText = computed(() => {
+  if (!closedDaysList.value.length) return ''
+  const order = [1, 2, 3, 4, 5, 6, 0]
+  return order
+    .filter((d) => closedDaysList.value.includes(d))
+    .map((d) => DAY_LABELS[d])
+    .join(', ')
+})
+
+const isDateClosed = (dateStr: string) => {
+  if (!dateStr || !closedDaysList.value.length) return false
+  const dayNum = new Date(`${dateStr}T00:00:00`).getDay()
+  return closedDaysList.value.includes(dayNum)
+}
+
 const isPackageExpired = computed(() => {
   if (!shop.value?.package_expired_at) return false
   const exp = new Date(shop.value.package_expired_at)
@@ -1017,13 +1106,32 @@ const bookingForm = reactive({
   line_user_id: '',
 })
 
+const isSelectedDateClosed = computed(() => isDateClosed(bookingForm.booking_date))
+const selectedDateDayLabel = computed(() => {
+  if (!bookingForm.booking_date) return ''
+  const dayNum = new Date(`${bookingForm.booking_date}T00:00:00`).getDay()
+  return DAY_LABELS[dayNum] || ''
+})
+
+const selectedBookingDateThai = computed(() => {
+  if (!bookingForm.booking_date) return ''
+  const date = new Date(`${bookingForm.booking_date}T00:00:00`)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString('th-TH', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+})
+
 const currentTimeText = computed(() => {
   const d = new Date(nowTimestamp.value)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 })
 
 const availableFutureSlots = computed(() => {
-  if (!publicSlots.value?.length) return []
+  if (isSelectedDateClosed.value || !publicSlots.value?.length) return []
 
   const todayStr = getTodayLocalStr()
   if (bookingForm.booking_date !== todayStr) {
@@ -1206,6 +1314,12 @@ const fetchPublicSlots = async () => {
     return
   }
 
+  if (isDateClosed(bookingForm.booking_date)) {
+    publicSlots.value = []
+    bookingForm.start_time = ''
+    return
+  }
+
   loadingSlots.value = true
   bookingForm.start_time = ''
   try {
@@ -1228,6 +1342,16 @@ const fetchPublicSlots = async () => {
 }
 
 const submitOnlineBooking = async () => {
+  if (isSelectedDateClosed.value) {
+    Swal.fire({
+      icon: 'warning',
+      title: 'ร้านปิดให้บริการในวันที่เลือก',
+      text: `กรุณาเลือกวันอื่น (วันหยุดของร้าน: ${closedDaysText.value})`,
+      confirmButtonColor: shop.value?.theme_color || '#059669',
+    })
+    return
+  }
+
   submittingBooking.value = true
   try {
     const voucherCode = appliedVoucher.value
