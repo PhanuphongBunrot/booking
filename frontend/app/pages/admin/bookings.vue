@@ -263,7 +263,7 @@ const bookings = ref<any[]>([])
 const services = ref<any[]>([])
 const staffs = ref<any[]>([])
 const availableSlots = ref<any[]>([])
-
+const { startWelcomeTour } = useAdminTour()
 const isModalOpen = ref(false)
 const loadingSlots = ref(false)
 const saving = ref(false)
@@ -374,6 +374,9 @@ const handleVisibilityChange = () => {
 onMounted(async () => {
   await Promise.all([loadBookings(), loadMasterData()])
   startPolling()
+  setTimeout(() => {
+    startWelcomeTour() // เด้งเฉพาะครั้งแรกที่เข้ามา
+  }, 500)
   document.addEventListener('visibilitychange', handleVisibilityChange)
 })
 

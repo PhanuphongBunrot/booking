@@ -1,4 +1,4 @@
-import { Injectable, ConflictException } from '@nestjs/common';
+import { Injectable, ConflictException,BadRequestException,NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -28,6 +28,27 @@ export class UserAdminsService {
     const saved = await this.userAdminsRepo.save(admin);
     const { password, ...result } = saved; // ไม่ส่ง password กลับไปหน้าเว็บ
     return result;
+  }
+
+  async changePassword(adminId: number, currentPassword: string, newPassword: string) {
+    const admin = await this.userAdminsRepo.findOneBy({ id: adminId });
+    if (!admin) {
+      throw new NotFoundException('ไม่พบบัญชีผู้ใช้งาน');
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, admin.password);
+    if (!isMatch) {
+      throw new BadRequestException('รหัสผ่านเดิมไม่ถูกต้อง');
+    }
+
+    if (!newPassword || newPassword.length < 6) {
+      throw new BadRequestException('รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร');
+    }
+
+    admin.password = await bcrypt.hash(newPassword, 10);
+    await this.userAdminsRepo.save(admin);
+
+    return { message: 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว' };
   }
 
   findByShop(shopId: number) {

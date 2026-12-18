@@ -1,109 +1,124 @@
 <template>
   <div class="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
-    <!-- หัวข้อหน้า + ปุ่มสร้างโปรโมชั่น -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div>
+    <!-- หัวข้อหน้า + ปุ่มสอนใช้งาน & สร้างโปรโมชั่น -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="min-w-0 flex-1">
         <h1 class="text-lg sm:text-xl font-bold text-slate-800">โปรโมชั่นแลกแต้มสะสม</h1>
         <p class="text-xs text-slate-500 mt-0.5">
           ตั้งค่าของรางวัลให้ลูกค้าใช้แต้มแลก แยกประเภทคูปองหน้าร้าน บริการฟรี (จองคิวช่าง) และส่วนลด
         </p>
       </div>
 
-      <button
-        @click="openModal()"
-        class="self-start sm:self-auto px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
-      >
-        <span>+ เพิ่มโปรโมชั่นใหม่</span>
-      </button>
-    </div>
+      <div class="flex items-center gap-2 shrink-0 flex-nowrap">
+        <!-- ปุ่มกดดูสอนใช้งานซ้ำได้ตลอด -->
+        <button
+          type="button"
+          @click="startPromotionsTour(true)"
+          class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer whitespace-nowrap"
+        >
+          <span>? สอนใช้งาน</span>
+        </button>
 
-    <!-- รายการโปรโมชั่น -->
-    <div v-if="loading" class="text-center py-12 text-slate-400 text-sm">กำลังโหลดข้อมูลโปรโมชั่น...</div>
-
-    <div v-else-if="promotions.length" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      <div
-        v-for="promo in promotions"
-        :key="promo.id"
-        class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between gap-4"
-        :class="{ 'opacity-60': !promo.is_active }"
-      >
-        <div class="space-y-3">
-          <!-- แถวบน: ป้ายประเภท + จำนวนแต้มที่ใช้ -->
-          <div class="flex items-center justify-between gap-2">
-            <span
-              class="px-2.5 py-1 rounded-lg text-[11px] font-bold"
-              :class="getTypeBadge(promo.type).class"
-            >
-              {{ getTypeBadge(promo.type).label }}
-            </span>
-
-            <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-extrabold">
-              ใช้ {{ Number(promo.points_required).toLocaleString() }} แต้ม
-            </span>
-          </div>
-
-          <!-- ชื่อโปรโมชั่น & รายละเอียด -->
-          <div>
-            <h3 class="font-bold text-slate-800 text-base">{{ promo.name }}</h3>
-            <p v-if="promo.description" class="text-xs text-slate-500 mt-1 line-clamp-2">{{ promo.description }}</p>
-          </div>
-
-          <!-- กล่องข้อมูลเฉพาะประเภท -->
-          <div
-            v-if="promo.type === 'free_service'"
-            class="p-2.5 rounded-xl bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-800 space-y-0.5"
-          >
-            <p class="font-bold">ผูกบริการ: {{ promo.service?.name || `Service #${promo.service_id}` }}</p>
-            <p class="text-[11px] text-indigo-600">
-              ลูกค้าต้องกดจองคิวล่วงหน้า (ล็อกคิวช่าง {{ promo.service?.duration_minutes || '-' }} นาที)
-            </p>
-          </div>
-
-          <div
-            v-else-if="promo.type === 'discount'"
-            class="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-100 text-xs text-emerald-800"
-          >
-            <span class="font-bold">
-              มูลค่าส่วนลด:
-              {{ promo.discount_type === 'percent' ? `${Number(promo.discount_value)}%` : `฿${Number(promo.discount_value).toLocaleString()}` }}
-            </span>
-            <span class="block text-[11px] text-emerald-600 mt-0.5">ใช้ลดราคาตอนจองคิวหรือหน้าเคาน์เตอร์</span>
-          </div>
-
-          <div
-            v-else
-            class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-[11px] text-slate-600"
-          >
-            ออกเป็นบัตร E-Voucher ยื่นรับของแถม/บริการเสริมที่หน้าร้าน
-          </div>
-        </div>
-
-        <!-- ส่วนท้าย: วันหมดอายุ + ปุ่มจัดการ -->
-        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
-          <span class="text-slate-400">
-            {{ promo.expired_at ? `หมดเขต ${formatThaiDate(promo.expired_at)}` : 'ไม่มีวันหมดอายุ' }}
-          </span>
-
-          <div class="flex items-center gap-1.5">
-            <button
-              @click="openModal(promo)"
-              class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer"
-            >
-              แก้ไข
-            </button>
-            <button
-              @click="deletePromo(promo)"
-              class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold cursor-pointer"
-            >
-              ลบ
-            </button>
-          </div>
-        </div>
+        <button
+          id="tour-add-promo-btn"
+          @click="openModal()"
+          class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs sm:text-sm font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+        >
+          <span>+ เพิ่มโปรโมชั่นใหม่</span>
+        </button>
       </div>
     </div>
 
-    <div v-else class="bg-white rounded-2xl p-10 text-center border border-slate-200/80 text-slate-400 text-sm">
-      ยังไม่มีโปรโมชั่นแลกแต้ม กดปุ่ม "+ เพิ่มโปรโมชั่นใหม่" เพื่อเริ่มต้น
+    <!-- โซนรายการโปรโมชั่น -->
+    <div id="tour-promo-list-section">
+      <!-- รายการโปรโมชั่น -->
+      <div v-if="loading" class="text-center py-12 text-slate-400 text-sm">กำลังโหลดข้อมูลโปรโมชั่น...</div>
+
+      <div v-else-if="promotions.length" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div
+          v-for="promo in promotions"
+          :key="promo.id"
+          class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-col justify-between gap-4"
+          :class="{ 'opacity-60': !promo.is_active }"
+        >
+          <div class="space-y-3">
+            <!-- แถวบน: ป้ายประเภท + จำนวนแต้มที่ใช้ -->
+            <div class="flex items-center justify-between gap-2">
+              <span
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold"
+                :class="getTypeBadge(promo.type).class"
+              >
+                {{ getTypeBadge(promo.type).label }}
+              </span>
+
+              <span class="px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-xs font-extrabold">
+                ใช้ {{ Number(promo.points_required).toLocaleString() }} แต้ม
+              </span>
+            </div>
+
+            <!-- ชื่อโปรโมชั่น & รายละเอียด -->
+            <div>
+              <h3 class="font-bold text-slate-800 text-base">{{ promo.name }}</h3>
+              <p v-if="promo.description" class="text-xs text-slate-500 mt-1 line-clamp-2">{{ promo.description }}</p>
+            </div>
+
+            <!-- กล่องข้อมูลเฉพาะประเภท -->
+            <div
+              v-if="promo.type === 'free_service'"
+              class="p-2.5 rounded-xl bg-indigo-50/80 border border-indigo-100 text-xs text-indigo-800 space-y-0.5"
+            >
+              <p class="font-bold">ผูกบริการ: {{ promo.service?.name || `Service #${promo.service_id}` }}</p>
+              <p class="text-[11px] text-indigo-600">
+                ลูกค้าต้องกดจองคิวล่วงหน้า (ล็อกคิวช่าง {{ promo.service?.duration_minutes || '-' }} นาที)
+              </p>
+            </div>
+
+            <div
+              v-else-if="promo.type === 'discount'"
+              class="p-2.5 rounded-xl bg-emerald-50/80 border border-emerald-100 text-xs text-emerald-800"
+            >
+              <span class="font-bold">
+                มูลค่าส่วนลด:
+                {{ promo.discount_type === 'percent' ? `${Number(promo.discount_value)}%` : `฿${Number(promo.discount_value).toLocaleString()}` }}
+              </span>
+              <span class="block text-[11px] text-emerald-600 mt-0.5">ใช้ลดราคาตอนจองคิวหรือหน้าเคาน์เตอร์</span>
+            </div>
+
+            <div
+              v-else
+              class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 text-[11px] text-slate-600"
+            >
+              ออกเป็นบัตร E-Voucher ยื่นรับของแถม/บริการเสริมที่หน้าร้าน
+            </div>
+          </div>
+
+          <!-- ส่วนท้าย: วันหมดอายุ + ปุ่มจัดการ -->
+          <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+            <span class="text-slate-400">
+              {{ promo.expired_at ? `หมดเขต ${formatThaiDate(promo.expired_at)}` : 'ไม่มีวันหมดอายุ' }}
+            </span>
+
+            <div class="flex items-center gap-1.5">
+              <button
+                @click="openModal(promo)"
+                class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer"
+              >
+                แก้ไข
+              </button>
+              <button
+                @click="deletePromo(promo)"
+                class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold cursor-pointer"
+              >
+                ลบ
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-else class="bg-white rounded-2xl p-10 text-center border border-slate-200/80 text-slate-400 text-sm">
+        ยังไม่มีโปรโมชั่นแลกแต้ม กดปุ่ม "+ เพิ่มโปรโมชั่นใหม่" เพื่อเริ่มต้น
+      </div>
     </div>
 
     <!-- Modal เพิ่ม / แก้ไขโปรโมชั่น -->
@@ -277,6 +292,8 @@
 
 <script setup lang="ts">
 import Swal from 'sweetalert2'
+import { driver } from 'driver.js'
+import 'driver.js/dist/driver.css'
 
 definePageMeta({
   layout: 'admin',
@@ -309,6 +326,60 @@ const form = reactive({
   is_active: true,
 })
 
+// =========================================================
+// Product Tour สอนใช้งานหน้าโปรโมชั่นแลกแต้มสะสม (ธีม MeQ Booking)
+// =========================================================
+const startPromotionsTour = (force = false) => {
+  if (typeof window === 'undefined') return
+  const storageKey = 'meq_promotions_tour_done'
+  if (localStorage.getItem(storageKey) === '1' && !force) return
+
+  const isEmpty = promotions.value.length === 0
+
+  const driverObj = driver({
+    showProgress: true,
+    animate: true,
+    overlayColor: '#0f172a',
+    overlayOpacity: 0.55,
+    stagePadding: 6,
+    stageRadius: 12,
+    popoverClass: 'meq-tour-popover',
+    nextBtnText: 'ถัดไป →',
+    prevBtnText: '← ย้อนกลับ',
+    doneBtnText: 'เข้าใจแล้ว!',
+    progressText: 'ขั้นที่ {{current}} / {{total}}',
+    onDestroyStarted: () => {
+      localStorage.setItem(storageKey, '1')
+      driverObj.destroy()
+    },
+    steps: [
+      {
+        element: '#tour-add-promo-btn',
+        popover: {
+          title: '1. เพิ่มโปรโมชั่นแลกแต้ม',
+          description:
+            'กดปุ่ม <strong>"+ เพิ่มโปรโมชั่นใหม่"</strong> เพื่อสร้างของรางวัลได้ 3 แบบ คือ <strong>บริการฟรี (จองคิวช่าง)</strong>, <strong>คูปองส่วนลด</strong> และ <strong>ของแถมหน้าร้าน</strong>',
+          side: 'bottom',
+          align: 'end',
+        },
+      },
+      {
+        element: '#tour-promo-list-section',
+        popover: {
+          title: '2. จัดการรายการโปรโมชั่น',
+          description: isEmpty
+            ? 'เมื่อคุณสร้างโปรโมชั่นแล้ว รายการทั้งหมดจะมาแสดงตรงนี้ เพื่อให้คุณตรวจสอบแต้มที่ใช้ วันหมดอายุ และแก้ไข/ลบได้ตลอดเวลาครับ'
+            : 'รายการโปรโมชั่นทั้งหมดจะแสดงตรงนี้ คุณสามารถตรวจสอบ <strong>ประเภทโปรฯ</strong>, <strong>จำนวนแต้มที่ใช้</strong> และกดแก้ไข/ลบได้ตลอดเวลา',
+          side: 'bottom',
+          align: 'start',
+        },
+      },
+    ],
+  })
+
+  driverObj.drive()
+}
+
 const getTypeBadge = (type?: string) => {
   if (type === 'free_service') {
     return { label: 'บริการฟรี (จองคิวช่าง)', class: 'bg-indigo-50 text-indigo-700 border border-indigo-200/70' }
@@ -333,7 +404,12 @@ const fetchAll = async () => {
   }
 }
 
-onMounted(fetchAll)
+onMounted(async () => {
+  await fetchAll()
+  setTimeout(() => {
+    startPromotionsTour(false)
+  }, 500)
+})
 
 const openModal = (promo: any = null) => {
   if (promo) {

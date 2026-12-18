@@ -2,7 +2,7 @@
   <div class="pb-12">
     <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
       <!-- หัวข้อหน้าและปุ่มเพิ่มบริการ -->
-      <div class="flex items-center justify-between gap-4 mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 class="text-lg sm:text-xl font-bold text-slate-800">จัดการเมนูบริการ</h1>
           <p class="text-xs text-slate-500 mt-0.5">
@@ -12,76 +12,91 @@
           </p>
         </div>
 
-        <button
-          @click="openModal()"
-          class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer shrink-0"
-        >
-          + เพิ่มเมนูบริการ
-        </button>
-      </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- ปุ่มกดดูสอนใช้งานซ้ำได้ตลอด -->
+          <button
+            type="button"
+            @click="startServicesTour(true)"
+            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer"
+          >
+            <span>? สอนใช้งาน</span>
+          </button>
 
-      <!-- ตารางแสดงรายการบริการ (Desktop) / การ์ด (Mobile) -->
-      <div v-if="services.length" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div
-          v-for="item in services"
-          :key="item.id"
-          class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between gap-4 transition hover:border-emerald-200"
-          :class="!item.is_active ? 'opacity-65' : ''"
-        >
-          <div class="space-y-3">
-            <div class="flex items-start justify-between gap-2">
-              <h3 class="font-bold text-slate-800 text-base leading-snug">{{ item.name }}</h3>
-              <button
-                @click="toggleActive(item)"
-                class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer shrink-0 transition"
-                :class="item.is_active
-                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                  : 'bg-slate-100 text-slate-500 border border-slate-200'"
-              >
-                {{ item.is_active ? 'เปิดให้บริการ' : 'ปิดชั่วคราว' }}
-              </button>
-            </div>
-
-            <!-- รายละเอียด เวลา / ราคา / แต้ม (ปรับเป็น 2 คอลัมน์อัตโนมัติถ้าไม่มีสิทธิ์สะสมแต้ม) -->
-            <div class="grid gap-2 pt-2" :class="canUsePoints ? 'grid-cols-3' : 'grid-cols-2'">
-              <div class="bg-slate-50 rounded-xl p-2.5 text-center border border-slate-100">
-                <p class="text-[11px] text-slate-400">ระยะเวลา</p>
-                <p class="font-bold text-slate-700 text-xs sm:text-sm mt-0.5">{{ formatDuration(item.duration_minutes) }}</p>
-              </div>
-              <div class="bg-slate-50 rounded-xl p-2.5 text-center border border-slate-100">
-                <p class="text-[11px] text-slate-400">ราคา</p>
-                <p class="font-bold text-emerald-600 text-xs sm:text-sm mt-0.5">฿{{ Number(item.price).toLocaleString() }}</p>
-              </div>
-              <div v-if="canUsePoints" class="bg-amber-50/70 rounded-xl p-2.5 text-center border border-amber-100">
-                <p class="text-[11px] text-amber-700/80">แต้มที่ได้</p>
-                <p class="font-bold text-amber-700 text-xs sm:text-sm mt-0.5">+{{ item.points }} แต้ม</p>
-              </div>
-            </div>
-          </div>
-
-          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 text-xs">
-            <button
-              @click="openModal(item)"
-              class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
-            >
-              แก้ไข
-            </button>
-            <button
-              @click="deleteService(item)"
-              class="px-3.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-medium cursor-pointer"
-            >
-              ลบ
-            </button>
-          </div>
+          <button
+            id="tour-add-service-btn"
+            @click="openModal()"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer shrink-0"
+          >
+            + เพิ่มเมนูบริการ
+          </button>
         </div>
       </div>
 
-      <!-- กรณียังไม่มีบริการ -->
-      <div
-        v-else
-        class="bg-white rounded-2xl p-12 text-center text-slate-400 text-sm border border-dashed border-slate-200"
-      >
-        ยังไม่มีเมนูบริการ กดปุ่ม "+ เพิ่มเมนูบริการ" ด้านบนเพื่อสร้างรายการแรกของร้าน
+      <!-- โซนรายการบริการ -->
+      <div id="tour-service-list-section">
+        <!-- ตารางแสดงรายการบริการ (Desktop) / การ์ด (Mobile) -->
+        <div v-if="services.length" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div
+            v-for="item in services"
+            :key="item.id"
+            class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between gap-4 transition hover:border-emerald-200"
+            :class="!item.is_active ? 'opacity-65' : ''"
+          >
+            <div class="space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="font-bold text-slate-800 text-base leading-snug">{{ item.name }}</h3>
+                <button
+                  @click="toggleActive(item)"
+                  class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold cursor-pointer shrink-0 transition"
+                  :class="item.is_active
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-slate-100 text-slate-500 border border-slate-200'"
+                >
+                  {{ item.is_active ? 'เปิดให้บริการ' : 'ปิดชั่วคราว' }}
+                </button>
+              </div>
+
+              <!-- รายละเอียด เวลา / ราคา / แต้ม (ปรับเป็น 2 คอลัมน์อัตโนมัติถ้าไม่มีสิทธิ์สะสมแต้ม) -->
+              <div class="grid gap-2 pt-2" :class="canUsePoints ? 'grid-cols-3' : 'grid-cols-2'">
+                <div class="bg-slate-50 rounded-xl p-2.5 text-center border border-slate-100">
+                  <p class="text-[11px] text-slate-400">ระยะเวลา</p>
+                  <p class="font-bold text-slate-700 text-xs sm:text-sm mt-0.5">{{ formatDuration(item.duration_minutes) }}</p>
+                </div>
+                <div class="bg-slate-50 rounded-xl p-2.5 text-center border border-slate-100">
+                  <p class="text-[11px] text-slate-400">ราคา</p>
+                  <p class="font-bold text-emerald-600 text-xs sm:text-sm mt-0.5">฿{{ Number(item.price).toLocaleString() }}</p>
+                </div>
+                <div v-if="canUsePoints" class="bg-amber-50/70 rounded-xl p-2.5 text-center border border-amber-100">
+                  <p class="text-[11px] text-amber-700/80">แต้มที่ได้</p>
+                  <p class="font-bold text-amber-700 text-xs sm:text-sm mt-0.5">+{{ item.points }} แต้ม</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 text-xs">
+              <button
+                @click="openModal(item)"
+                class="px-3.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium cursor-pointer"
+              >
+                แก้ไข
+              </button>
+              <button
+                @click="deleteService(item)"
+                class="px-3.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-medium cursor-pointer"
+              >
+                ลบ
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- กรณียังไม่มีบริการ -->
+        <div
+          v-else
+          class="bg-white rounded-2xl p-12 text-center text-slate-400 text-sm border border-dashed border-slate-200"
+        >
+          ยังไม่มีเมนูบริการ กดปุ่ม "+ เพิ่มเมนูบริการ" ด้านบนเพื่อสร้างรายการแรกของร้าน
+        </div>
       </div>
     </main>
 
@@ -172,6 +187,8 @@
 
 <script setup lang="ts">
 import Swal from 'sweetalert2'
+import { driver } from 'driver.js'
+import 'driver.js/dist/driver.css'
 
 definePageMeta({
   layout: 'admin',
@@ -223,6 +240,60 @@ const canUsePoints = computed(() => {
   return allowed.includes('promotions') || allowed.includes('points') || allowed.includes('loyalty')
 })
 
+// =========================================================
+// Product Tour สอนใช้งานหน้าจัดการเมนูบริการ (ธีม MeQ Booking)
+// =========================================================
+const startServicesTour = (force = false) => {
+  if (typeof window === 'undefined') return
+  const storageKey = 'meq_services_tour_done'
+  if (localStorage.getItem(storageKey) === '1' && !force) return
+
+  const isEmpty = services.value.length === 0
+
+  const driverObj = driver({
+    showProgress: true,
+    animate: true,
+    overlayColor: '#0f172a',
+    overlayOpacity: 0.55,
+    stagePadding: 6,
+    stageRadius: 12,
+    popoverClass: 'meq-tour-popover',
+    nextBtnText: 'ถัดไป →',
+    prevBtnText: '← ย้อนกลับ',
+    doneBtnText: 'เข้าใจแล้ว!',
+    progressText: 'ขั้นที่ {{current}} / {{total}}',
+    onDestroyStarted: () => {
+      localStorage.setItem(storageKey, '1')
+      driverObj.destroy()
+    },
+    steps: [
+      {
+        element: '#tour-add-service-btn',
+        popover: {
+          title: '1. สร้างบริการอย่างน้อย 1 รายการ',
+          description:
+            'กดปุ่ม <strong>"+ เพิ่มเมนูบริการ"</strong> เพื่อใส่ชื่อบริการ <strong>ระยะเวลา</strong> และ <strong>ราคา</strong> เพื่อให้ลูกค้าเลือกจองได้',
+          side: 'bottom',
+          align: 'end',
+        },
+      },
+      {
+        element: '#tour-service-list-section',
+        popover: {
+          title: '2. จัดการรายการบริการ',
+          description: isEmpty
+            ? 'เมื่อคุณเพิ่มบริการแล้ว รายการจะมาแสดงตรงนี้ คุณจะสามารถกดป้าย <strong>"เปิดให้บริการ / ปิดชั่วคราว"</strong> หรือแก้ไข/ลบได้ตลอดเวลา'
+            : 'รายการบริการทั้งหมดจะแสดงตรงนี้ คุณสามารถกดป้าย <strong>"เปิดให้บริการ / ปิดชั่วคราว"</strong> เพื่อซ่อนบริการ หรือกดแก้ไข/ลบได้ตลอดเวลา',
+          side: 'bottom',
+          align: 'start',
+        },
+      },
+    ],
+  })
+
+  driverObj.drive()
+}
+
 const loadServices = async () => {
   const [servicesRes, shopRes] = await Promise.all([
     $fetch<any[]>(`${apiBase}/admin/services`, { headers: headers.value }),
@@ -234,7 +305,12 @@ const loadServices = async () => {
   if (shopRes) shop.value = shopRes
 }
 
-onMounted(loadServices)
+onMounted(async () => {
+  await loadServices()
+  setTimeout(() => {
+    startServicesTour(false)
+  }, 500)
+})
 
 const openModal = (item?: any) => {
   if (item) {

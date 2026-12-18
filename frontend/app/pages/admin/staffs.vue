@@ -2,24 +2,35 @@
   <div class="pb-12">
     <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
       <!-- หัวข้อหน้าและปุ่มเพิ่มพนักงาน -->
-      <div class="flex items-center justify-between gap-4 mb-6">
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
           <h1 class="text-lg sm:text-xl font-bold text-slate-800">จัดการพนักงาน & วันหยุด</h1>
           <p class="text-xs text-slate-500 mt-0.5">เพิ่มรายชื่อช่าง/พนักงาน อัปโหลดรูป และกำหนดวันหยุดประจำวัน</p>
         </div>
 
-        <button
-          @click="openStaffModal()"
-          class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer shrink-0"
-        >
-          + เพิ่มพนักงาน
-        </button>
+        <div class="flex items-center gap-2 shrink-0">
+          <!-- ปุ่มกดดูสอนใช้งานซ้ำได้ตลอด -->
+          <button
+            type="button"
+            @click="startStaffTour(true)"
+            class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer"
+          >
+            <span>? สอนใช้งาน</span>
+          </button>
+
+          <button
+            id="tour-add-staff-btn"
+            @click="openStaffModal()"
+            class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition cursor-pointer shrink-0"
+          >
+            + เพิ่มพนักงาน
+          </button>
+        </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        
         <!-- ฝั่งซ้าย: รายชื่อพนักงาน (7 คอลัมน์) -->
-        <div class="lg:col-span-7 space-y-4">
+        <div id="tour-staff-list-section" class="lg:col-span-7 space-y-4">
           <div class="flex items-center justify-between">
             <h2 class="font-bold text-slate-800 text-base">รายชื่อพนักงานในร้าน ({{ staffs.length }})</h2>
           </div>
@@ -77,7 +88,7 @@
         </div>
 
         <!-- ฝั่งขวา: จัดการวันหยุดของพนักงาน (5 คอลัมน์) -->
-        <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-5">
+        <div id="tour-staff-holiday-section" class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-slate-200/80 shadow-sm space-y-5">
           <div>
             <h2 class="font-bold text-slate-800 text-base">วันหยุดของพนักงาน</h2>
             <p class="text-xs text-slate-500 mt-0.5">วันที่กำหนดหยุดจะไม่เปิดให้ลูกค้าจองคิวพนักงานคนนั้น</p>
@@ -142,7 +153,6 @@
             </p>
           </div>
         </div>
-
       </div>
     </main>
 
@@ -199,6 +209,8 @@
 
 <script setup lang="ts">
 import Swal from 'sweetalert2'
+import { driver } from 'driver.js'
+import 'driver.js/dist/driver.css'
 
 definePageMeta({
   layout: 'admin',
@@ -231,6 +243,71 @@ const holidayForm = reactive({
   reason: '',
 })
 
+
+// =========================================================
+// Product Tour สอนใช้งานหน้าจัดการพนักงาน & วันหยุด (ธีม MeQ Booking)
+// =========================================================
+const startStaffTour = (force = false) => {
+  if (typeof window === 'undefined') return
+  const storageKey = 'meq_staffs_tour_done'
+  if (localStorage.getItem(storageKey) === '1' && !force) return
+
+  const isEmpty = staffs.value.length === 0
+
+  const driverObj = driver({
+    showProgress: true,
+    animate: true,
+    overlayColor: '#0f172a',
+    overlayOpacity: 0.55,
+    stagePadding: 6,
+    stageRadius: 12,
+    popoverClass: 'meq-tour-popover',
+    nextBtnText: 'ถัดไป →',
+    prevBtnText: '← ย้อนกลับ',
+    doneBtnText: 'เข้าใจแล้ว!',
+    progressText: 'ขั้นที่ {{current}} / {{total}}',
+    onDestroyStarted: () => {
+      localStorage.setItem(storageKey, '1')
+      driverObj.destroy()
+    },
+    steps: [
+      {
+        element: '#tour-add-staff-btn',
+        popover: {
+          title: '1. เพิ่มพนักงานอย่างน้อย 1 คน',
+          description:
+            'กดปุ่ม <strong>"+ เพิ่มพนักงาน"</strong> เพื่อใส่ชื่อ รูปโปรไฟล์ และสถานะการทำงาน (จำเป็นต้องมีอย่างน้อย 1 คน เพื่อให้ลูกค้าจองคิวได้)',
+          side: 'bottom',
+          align: 'end',
+        },
+      },
+      {
+        element: '#tour-staff-list-section',
+        popover: {
+          title: '2. จัดการรายชื่อและสถานะ',
+          description: isEmpty
+            ? 'เมื่อคุณเพิ่มพนักงานแล้ว รายชื่อจะมาแสดงตรงนี้ คุณจะสามารถกดป้าย <strong>"ว่าง / ไม่ว่าง"</strong> เพื่อสลับสถานะชั่วคราว หรือกดแก้ไข/ลบได้ตลอดเวลา'
+            : 'รายชื่อช่าง/พนักงานทั้งหมดจะแสดงตรงนี้ คุณสามารถกดป้าย <strong>"ว่าง / ไม่ว่าง"</strong> เพื่อสลับสถานะชั่วคราว หรือกดแก้ไข/ลบได้ตลอดเวลา',
+          side: 'bottom',
+          align: 'start',
+        },
+      },
+      {
+        element: '#tour-staff-holiday-section',
+        popover: {
+          title: '3. กำหนดวันหยุดเฉพาะพนักงาน',
+          description:
+            'หากช่างคนไหนลากิจหรือหยุดเป็นบางวัน เลือกชื่อและวันที่หยุดตรงนี้ได้เลย ระบบจะ<strong>ปิดรับจองคิว</strong>ช่างคนนั้นในวันที่เลือกครับ',
+          side: 'left',
+          align: 'start',
+        },
+      },
+    ],
+  })
+
+  driverObj.drive()
+}
+
 const loadData = async () => {
   const [staffRes, holidayRes] = await Promise.all([
     $fetch<any[]>(`${apiBase}/admin/staffs`, { headers: headers.value }),
@@ -240,7 +317,13 @@ const loadData = async () => {
   holidays.value = holidayRes
 }
 
-onMounted(loadData)
+onMounted(async () => {
+  await loadData()
+  // เด้งสอนใช้งานอัตโนมัติในครั้งแรกที่เข้าหน้านี้
+  setTimeout(() => {
+    startStaffTour(false)
+  }, 500)
+})
 
 const openStaffModal = (staff?: any) => {
   if (staff) {

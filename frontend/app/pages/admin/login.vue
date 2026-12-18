@@ -100,10 +100,136 @@
       </form>
 
       <!-- Footer -->
-      <div class="mt-6 pt-5 border-t border-slate-100 text-center">
+      <div class="mt-6 pt-5 border-t border-slate-100 text-center space-y-2.5">
         <p class="text-xs text-slate-400">
-          หากลืมรหัสผ่าน กรุณาติดต่อผู้ดูแลระบบหลัก (Super Admin)
+          หากลืมรหัสผ่าน กรุณาติดต่อเรา
         </p>
+
+        <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] sm:text-xs text-slate-500">
+          <button
+            type="button"
+            @click="activeModal = 'refund'"
+            class="hover:text-emerald-600 transition cursor-pointer underline-offset-2 hover:underline"
+          >
+            นโยบายการคืนเงิน
+          </button>
+          <span class="text-slate-300">|</span>
+          <button
+            type="button"
+            @click="activeModal = 'terms'"
+            class="hover:text-emerald-600 transition cursor-pointer underline-offset-2 hover:underline"
+          >
+            เงื่อนไขการใช้งาน
+          </button>
+          <span class="text-slate-300">|</span>
+          <a
+            href="https://lin.ee/5R1s6g2d"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hover:text-emerald-600 transition underline-offset-2 hover:underline"
+          >
+            ติดต่อเรา
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: นโยบายการคืนเงิน & เงื่อนไขการใช้งาน -->
+    <div
+      v-if="activeModal"
+      @click.self="activeModal = null"
+      class="fixed inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+    >
+      <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-100 overflow-hidden max-h-[90dvh] flex flex-col">
+        <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+          <div>
+            <h2 class="text-base font-bold text-slate-800">
+              {{ activeModal === 'refund' ? 'นโยบายการยกเลิกและขอคืนเงิน' : 'เงื่อนไขการใช้งานระบบ' }}
+            </h2>
+            <p class="text-[11px] text-slate-500">
+              {{ activeModal === 'refund' ? 'Refund & Cancellation Policy' : 'Terms of Service' }}
+            </p>
+          </div>
+          <button
+            type="button"
+            @click="activeModal = null"
+            class="text-slate-400 hover:text-slate-600 text-2xl leading-none cursor-pointer"
+          >
+            &times;
+          </button>
+        </div>
+
+        <!-- เนื้อหา: นโยบายการคืนเงิน -->
+        <div v-if="activeModal === 'refund'" class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
+          <div class="space-y-1">
+            <h3 class="font-bold text-slate-800">1. การทดลองใช้ฟรี</h3>
+            <p>
+              ผู้ใช้งานใหม่สามารถทดลองใช้งานระบบได้ฟรี 30 วันโดยไม่มีค่าใช้จ่าย เพื่อตรวจสอบความพึงพอใจก่อนตัดสินใจสมัครแพ็กเกจแบบชำระเงิน
+            </p>
+          </div>
+          <div class="space-y-1">
+            <h3 class="font-bold text-slate-800">2. การขอคืนเงินค่าบริการ</h3>
+            <p>
+              เนื่องจากบริการของ MeQ เป็นซอฟต์แวร์ออนไลน์ (SaaS) ที่เปิดสิทธิ์การใช้งานทันทีหลังชำระเงิน บริษัทฯ ขอสงวนสิทธิ์ไม่คืนเงินค่าบริการในทุกกรณีหลังจากที่บัญชีได้รับการเปิดใช้งานแพ็กเกจเรียบร้อยแล้ว
+            </p>
+          </div>
+          <div class="space-y-1">
+            <h3 class="font-bold text-slate-800">3. ข้อยกเว้นการคืนเงิน</h3>
+            <p>
+              บริษัทฯ ยินดีพิจารณาคืนเงินเต็มจำนวน (100%) เฉพาะในกรณีที่เกิดความผิดพลาดทางเทคนิคจากระบบ เช่น ระบบตัดเงินซ้ำซ้อน หรือชำระเงินสำเร็จแล้วแต่ไม่สามารถเปิดใช้งานแพ็กเกจได้ภายใน 24 ชั่วโมง
+            </p>
+          </div>
+          <div class="space-y-1">
+            <h3 class="font-bold text-slate-800">4. ช่องทางติดต่อขอตรวจสอบ/คืนเงิน</h3>
+            <p>
+              หากพบปัญหาการชำระเงิน กรุณาติดต่อทีมงานผ่านทาง
+              <strong class="text-slate-800">LINE OA </strong>
+              
+             
+              พร้อมแนบหลักฐานการโอนเงิน ภายใน 7 วันนับจากวันที่ทำรายการ โดยจะดำเนินการคืนเงินเข้าบัญชีเดิมภายใน 7–14 วันทำการ
+            </p>
+          </div>
+        </div>
+
+        <!-- เนื้อหา: เงื่อนไขการใช้งาน -->
+        <div v-else class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
+          <div class="space-y-1">
+            <h3 class="font-bold text-slate-800">1. การใช้งานบัญชีร้านค้า</h3>
+            <p>
+              ผู้ใช้งานต้องเก็บรักษาชื่อผู้ใช้ (Username) และรหัสผ่าน (Password) เป็นความลับ และรับผิดชอบต่อกิจกรรมทั้งหมดที่เกิดขึ้นภายใต้บัญชีของร้านค้าตนเอง
+            </p>
+          </div>
+          <div class="space-y-1">
+            <h3 class="font-bold text-slate-800">2. ข้อมูลและการให้บริการ</h3>
+            <p>
+              ร้านค้าตกลงว่าจะไม่นำระบบไปใช้ในทางที่ผิดกฎหมาย หรือเผยแพร่ข้อมูลที่ไม่เหมาะสม ระบบขอสงวนสิทธิ์ในการระงับการใช้งานชั่วคราวหากพบการละเมิดเงื่อนไข
+            </p>
+          </div>
+          <div class="space-y-1">
+            <h3 class="font-bold text-slate-800">3. การต่ออายุแพ็กเกจ</h3>
+            <p>
+              เมื่อแพ็กเกจหมดอายุ ร้านค้าจะมีระยะเวลาผ่อนผันในการต่ออายุก่อนที่ระบบจะล็อกการเข้าถึงข้อมูลชั่วคราว ทั้งนี้ข้อมูลร้านค้าและคิวลูกค้าจะยังคงถูกเก็บรักษาไว้อย่างปลอดภัย
+            </p>
+          </div>
+        </div>
+
+        <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex justify-end gap-2">
+          <a
+            href="https://lin.ee/5R1s6g2d"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+          >
+            ติดต่อเราผ่าน LINE
+          </a>
+          <button
+            type="button"
+            @click="activeModal = null"
+            class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition"
+          >
+            รับทราบ / ปิด
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -119,6 +245,7 @@ const form = reactive({ username: '', password: '' })
 const loading = ref(false)
 const errorMsg = ref('')
 const showPassword = ref(false)
+const activeModal = ref<'refund' | 'terms' | null>(null)
 
 const handleLogin = async () => {
   loading.value = true
