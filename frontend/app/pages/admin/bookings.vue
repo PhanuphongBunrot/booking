@@ -407,10 +407,25 @@ const fetchSlots = async () => {
     })
     if (walkInForm.staff_id) params.append('staff_id', String(walkInForm.staff_id))
 
-    availableSlots.value = await $fetch<any[]>(
+    const rawSlots = await $fetch<any[]>(
       `${apiBase}/admin/bookings/slots?${params.toString()}`,
       { headers: headers.value }
     )
+
+    // เทียบกับวันที่และเวลาปัจจุบัน (Local Time)
+    const now = new Date()
+    const currentDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+    const currentMinutes = now.getHours() * 60 + now.getMinutes()
+
+    availableSlots.value = rawSlots.filter((slot) => {
+      // ถ้าเป็นวันในอนาคต แสดงทุกรอบตามปกติ
+      if (walkInForm.booking_date !== currentDateStr) return true
+
+      // ถ้าเป็นวันนี้ แสดงเฉพาะเวลาที่มากกว่าเวลาปัจจุบัน
+      const [hh, mm] = String(slot.time || '00:00').split(':').map(Number)
+      const slotMinutes = (hh || 0) * 60 + (mm || 0)
+      return slotMinutes > currentMinutes
+    })
   } finally {
     loadingSlots.value = false
   }
