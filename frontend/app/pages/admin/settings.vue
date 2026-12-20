@@ -490,7 +490,7 @@
                 จองคิวใช้บริการ
               </div>
               <div class="w-full py-2 rounded-xl border border-slate-200 text-slate-700 text-center text-[11px] font-semibold">
-                ตรวจสอบสถานะคิวของฉัน / สะสมแต้ม
+                {{ canUsePoints ? 'ตรวจสอบสถานะคิวของฉัน / สะสมแต้ม' : 'ตรวจสอบสถานะคิวของฉัน' }}
               </div>
               <p class="text-center text-[9.5px] text-slate-400 pt-0.5">
                 Powered by <strong class="text-slate-500">MeQ Booking</strong> • แจ้งปัญหาระบบ
@@ -627,20 +627,28 @@
     </div>
 
     <!-- MODAL QR Code หน้าร้านค้า -->
-    <div v-if="isQrModalOpen" class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+    <div
+      v-if="isQrModalOpen"
+      @click.self="isQrModalOpen = false"
+      class="fixed inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4 z-50"
+    >
       <div class="bg-white rounded-3xl max-w-sm w-full shadow-2xl overflow-hidden border border-slate-200">
         <div
           :style="{ backgroundColor: shop?.theme_color || '#059669' }"
-          class="p-5 text-white text-center relative"
+          class="p-5 pr-12 text-white text-center relative"
         >
+          <!-- ปุ่มปิด Modal ขนาดใหญ่ขึ้น กดง่ายทั้งมือถือและคอม -->
           <button
             type="button"
             @click="isQrModalOpen = false"
-            class="absolute top-3.5 right-4 text-white/80 hover:text-white text-2xl leading-none cursor-pointer"
+            aria-label="ปิดหน้าต่าง"
+            class="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/15 hover:bg-white/25 active:bg-white/30 flex items-center justify-center text-white text-2xl leading-none transition cursor-pointer"
           >
             &times;
           </button>
-          <p class="text-[11px] uppercase tracking-widest opacity-85">สแกนเพื่อจองคิว & สะสมแต้ม</p>
+          <p class="text-[11px] uppercase tracking-widest opacity-85">
+            {{ canUsePoints ? 'สแกนเพื่อจองคิว & สะสมแต้ม' : 'สแกนเพื่อจองคิวออนไลน์' }}
+          </p>
           <h3 class="text-lg font-extrabold mt-1 truncate">{{ shop?.name }}</h3>
         </div>
 
@@ -1022,7 +1030,7 @@ const closedDaysText = computed(() => {
 })
 
 // =========================================================
-// เช็กสิทธิ์แพ็คเกจสำหรับปุ่มคัดลอกลิงก์ LIFF
+// เช็กสิทธิ์แพ็คเกจ (LIFF & สะสมแต้ม)
 // =========================================================
 const isPackageExpired = computed(() => {
   if (!shop.value?.package_expired_at) return false
@@ -1043,6 +1051,20 @@ const canUseLiff = computed(() => {
     try { allowed = JSON.parse(allowed) } catch { allowed = [] }
   }
   return Array.isArray(allowed) && allowed.includes('line_liff')
+})
+
+const canUsePoints = computed(() => {
+  if (!shop.value) return false
+  if (isPackageExpired.value) return false
+  if (!shop.value.package_id && !shop.value.package) return true
+
+  let allowed = shop.value.package?.allowed_menus
+  if (typeof allowed === 'string') {
+    try { allowed = JSON.parse(allowed) } catch { allowed = [] }
+  }
+  if (!Array.isArray(allowed)) return false
+
+  return allowed.includes('promotions') || allowed.includes('points') || allowed.includes('loyalty')
 })
 
 const shopLiffUrl = computed(() => {
@@ -1224,7 +1246,11 @@ const downloadQrImage = async () => {
     ctx.fillText(shop.value?.name || 'ร้านค้าของเรา', canvas.width / 2, 72)
 
     ctx.font = '20px sans-serif'
-    ctx.fillText('สแกน QR Code เพื่อจองคิว & สะสมแต้ม', canvas.width / 2, 114)
+    ctx.fillText(
+      canUsePoints.value ? 'สแกน QR Code เพื่อจองคิว & สะสมแต้ม' : 'สแกน QR Code เพื่อจองคิวออนไลน์',
+      canvas.width / 2,
+      114
+    )
 
     ctx.drawImage(img, 110, 200, 500, 500)
 
@@ -1234,7 +1260,13 @@ const downloadQrImage = async () => {
 
     ctx.fillStyle = '#64748b'
     ctx.font = '18px sans-serif'
-    ctx.fillText('จองคิวออนไลน์ • เช็กสถานะคิว • แลกแต้มสะสม', canvas.width / 2, 805)
+    ctx.fillText(
+      canUsePoints.value
+        ? 'จองคิวออนไลน์ • เช็กสถานะคิว • แลกแต้มสะสม'
+        : 'จองคิวออนไลน์ • เช็กสถานะคิว',
+      canvas.width / 2,
+      805
+    )
 
     const link = document.createElement('a')
     link.download = `qr-${shop.value?.url || 'shop'}.png`
