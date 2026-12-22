@@ -183,9 +183,7 @@
             <h3 class="font-bold text-slate-800">4. ช่องทางติดต่อขอตรวจสอบ/คืนเงิน</h3>
             <p>
               หากพบปัญหาการชำระเงิน กรุณาติดต่อทีมงานผ่านทาง
-              <strong class="text-slate-800">LINE OA </strong>
-              
-             
+              <strong class="text-slate-800">LINE OA</strong>
               พร้อมแนบหลักฐานการโอนเงิน ภายใน 7 วันนับจากวันที่ทำรายการ โดยจะดำเนินการคืนเงินเข้าบัญชีเดิมภายใน 7–14 วันทำการ
             </p>
           </div>
@@ -246,6 +244,11 @@ const loading = ref(false)
 const errorMsg = ref('')
 const showPassword = ref(false)
 const activeModal = ref<'refund' | 'terms' | null>(null)
+
+// แอบปลุกหลังบ้าน (Render) ทันทีที่เปิดหน้า Login แบบไม่บล็อกหน้าเว็บ
+onMounted(() => {
+  $fetch(`${apiBase}/health`).catch(() => {})
+})
 
 const handleLogin = async () => {
   loading.value = true
