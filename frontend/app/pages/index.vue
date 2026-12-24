@@ -342,7 +342,7 @@
               rel="noopener noreferrer"
               class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 via-blue-600 to-violet-600 hover:from-cyan-400 hover:via-blue-500 hover:to-violet-500 text-white text-center text-sm font-extrabold shadow-lg shadow-blue-600/30 transition"
             >
-              สมัครแพ็กเกจ Pro 
+              สมัครแพ็กเกจ Pro  (ทดลองใช้ฟรี 30 วัน)
             </a>
           </div>
         </div>
